@@ -1,0 +1,1509 @@
+<!doctype html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Monitor for LuxPower</title>
+<meta name="description" content="Неофіційний монітор інвертора LuxPower і акумулятора для Android: мережа, навантаження, заряд, запас автономної роботи, відключення й налаштування.">
+<meta name="theme-color" content="#0b1020">
+<meta property="og:title" content="Monitor for LuxPower">
+<meta property="og:description" content="Неофіційний монітор інвертора LuxPower і акумулятора для Android">
+<meta property="og:image" content="https://serviszbirka-droid.github.io/luxpower-app/site/og.jpg">
+<meta property="og:type" content="website">
+<link rel="icon" href="site/favicon.png">
+<link rel="apple-touch-icon" href="site/icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@200..800&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#0b1020;--bg2:#10172e;--card:rgba(255,255,255,.045);--card2:rgba(255,255,255,.08);--line:rgba(255,255,255,.1);
+  --ink:#eef2f8;--ink2:#a9b3c7;--ink3:#6f7a92;--green:#2fd39a;--blue:#4f8df7;--orange:#f2733a;--yellow:#f5c542;--red:#ff5d5d;
+  --glass:rgba(16,23,46,.62);--shadow:0 20px 60px rgba(0,0,0,.45);--marker:rgba(47,211,154,.28);
+  --r:22px;--ease:cubic-bezier(.2,.8,.2,1);--spring:cubic-bezier(.34,1.56,.64,1);
+}
+:root[data-theme="light"]{
+  --bg:#f3f5fa;--bg2:#e8ecf5;--card:rgba(255,255,255,.75);--card2:#fff;--line:rgba(15,23,48,.1);
+  --ink:#0f1730;--ink2:#46506a;--ink3:#7b849a;--green:#0f9e6e;--blue:#2f6fe0;--orange:#d9561c;--yellow:#c08a00;--red:#d93636;
+  --glass:rgba(255,255,255,.7);--shadow:0 20px 50px rgba(20,30,60,.14);--marker:rgba(15,158,110,.22);
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth;-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Manrope,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow-x:hidden;transition:background .5s,color .5s}
+a{color:inherit}
+button{font:inherit;color:inherit}
+img{max-width:100%;display:block}
+.wrap{max-width:1160px;margin:0 auto;padding:0 16px}
+section{padding:96px 0;position:relative}
+h2{font-size:clamp(28px,4.4vw,46px);line-height:1.1;margin:0 0 14px;letter-spacing:-.02em;font-weight:800}
+.kicker{display:inline-block;font-size:13px;letter-spacing:.14em;text-transform:uppercase;color:var(--green);font-weight:700;margin-bottom:12px}
+.sub{color:var(--ink2);max-width:640px;font-size:18px;margin:0 0 36px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px)}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+:focus-visible{outline:2px solid var(--green);outline-offset:3px;border-radius:8px}
+
+/* прогресс прокрутки */
+#progress{position:fixed;top:0;left:0;height:3px;width:100%;transform-origin:0 50%;transform:scaleX(0);background:linear-gradient(90deg,var(--blue),var(--green),var(--yellow));z-index:60}
+
+/* появление при прокрутке */
+.rv{opacity:0;transform:translateY(28px);transition:opacity .8s var(--ease),transform .8s var(--ease)}
+.rv.in{opacity:1;transform:none}
+
+/* ===== шапка ===== */
+.nav{position:fixed;top:12px;left:50%;transform:translateX(-50%);width:min(1128px,calc(100% - 24px));z-index:50;display:flex;align-items:center;gap:14px;padding:8px 10px 8px 14px;border-radius:18px;background:var(--glass);border:1px solid var(--line);backdrop-filter:blur(18px) saturate(1.4);-webkit-backdrop-filter:blur(18px) saturate(1.4)}
+.brand{display:flex;align-items:center;gap:10px;text-decoration:none;font-weight:800;white-space:nowrap}
+.brand img{width:30px;height:30px;border-radius:8px}
+.links{display:flex;gap:4px;margin-left:auto}
+.roll{position:relative;display:inline-block;overflow:hidden;height:1.55em;padding:0 10px;margin:8px 0;text-decoration:none;color:var(--ink2);font-weight:600;font-size:15px;line-height:1.55em}
+.roll span{display:block;transition:transform .45s var(--ease);text-shadow:0 1.55em 0 var(--green)}
+.roll:hover span,.roll:focus-visible span{transform:translateY(-1.55em)}
+.seg{position:relative;display:inline-flex;padding:4px;border-radius:12px;background:var(--card2);border:1px solid var(--line)}
+.seg button{position:relative;z-index:1;border:0;background:none;padding:6px 10px;font-size:13px;font-weight:700;color:var(--ink2);cursor:pointer;transition:color .3s;border-radius:9px}
+.seg button[aria-pressed="true"]{color:var(--bg)}
+.seg .pill{position:absolute;top:4px;bottom:4px;left:0;border-radius:9px;background:var(--ink);transition:transform .45s var(--spring),width .45s var(--spring)}
+.iconbtn{border:1px solid var(--line);background:var(--card2);width:38px;height:38px;border-radius:12px;display:grid;place-items:center;cursor:pointer;flex:none}
+.iconbtn svg{width:18px;height:18px}
+.cord{position:relative;width:24px;height:38px;flex:none;cursor:grab;touch-action:none}
+.cord .string{position:absolute;left:11px;top:-22px;width:2px;height:44px;background:var(--ink3);transform-origin:top center}
+.cord .knob{position:absolute;left:5px;top:20px;width:14px;height:18px;border-radius:7px 7px 9px 9px;background:var(--yellow);box-shadow:0 0 14px var(--yellow)}
+.cord .tip{position:absolute;right:-2px;top:44px;font-size:11px;white-space:nowrap;color:var(--ink3);pointer-events:none;opacity:0;transition:opacity .3s}
+.cord:hover .tip{opacity:1}
+
+/* ===== первый экран ===== */
+#hero{padding:150px 0 70px;min-height:100svh;display:flex;align-items:center;overflow:hidden}
+.orb{position:absolute;width:820px;height:820px;right:-180px;top:40px;filter:blur(70px);opacity:.55;pointer-events:none;z-index:-1}
+.orb i{position:absolute;inset:0;border-radius:50%;mix-blend-mode:screen;animation:orb 14s linear infinite}
+.orb i:nth-child(1){background:radial-gradient(circle at 35% 35%,var(--green),transparent 55%)}
+.orb i:nth-child(2){background:radial-gradient(circle at 65% 40%,var(--blue),transparent 50%);animation-duration:18s;animation-direction:reverse}
+.orb i:nth-child(3){background:radial-gradient(circle at 50% 70%,var(--orange),transparent 45%);animation-duration:22s;opacity:.7}
+@keyframes orb{to{transform:rotate(360deg) scale(1.04)}}
+:root[data-theme="light"] .orb{opacity:.3}
+.hero{display:grid;grid-template-columns:1.1fr .9fr;gap:40px;align-items:center}
+.island{display:inline-flex;align-items:center;gap:10px;height:44px;padding:0 18px;border-radius:22px;background:#05070f;color:#fff;font-weight:700;font-size:15px;box-shadow:0 10px 30px rgba(0,0,0,.35);transition:width .6s var(--spring),background .4s;overflow:hidden;white-space:nowrap;margin-bottom:26px}
+.island .dot{width:10px;height:10px;border-radius:50%;background:var(--green);box-shadow:0 0 10px var(--green);flex:none;transition:background .4s,box-shadow .4s}
+.island .txt{transition:opacity .25s,transform .35s var(--ease)}
+.island.swap .txt{opacity:0;transform:translateY(8px)}
+h1{font-size:clamp(44px,7.4vw,92px);line-height:.98;letter-spacing:-.035em;margin:0 0 22px;font-weight:800}
+h1 .scr{display:block}
+h1 .wave{display:block;color:var(--ink2);font-weight:300}
+h1 .wave span{display:inline-block;transition:font-weight .4s}
+h1 .wave.go span{animation:wave 1.6s ease-in-out}
+@keyframes wave{0%,100%{font-weight:300}40%{font-weight:800;color:var(--green)}}
+.lead{font-size:clamp(18px,2.2vw,22px);color:var(--ink2);margin:0 0 30px;max-width:560px}
+.wroll{display:inline-flex;vertical-align:bottom;height:1.4em;overflow:hidden;position:relative;transition:width .5s var(--spring);color:var(--ink);font-weight:800}
+.wroll .wl{display:block;transition:transform .6s var(--spring)}
+.wroll .wl span{display:block;width:max-content;height:1.4em;line-height:1.4em;white-space:nowrap}
+.marker{background:linear-gradient(transparent 55%,var(--marker) 55%) no-repeat 0 0/0% 100%;transition:background-size 1.2s var(--ease) .5s;color:var(--ink);padding:0 2px}
+.in .marker,.marker.in{background-size:100% 100%}
+.cta{display:flex;flex-wrap:wrap;gap:14px;align-items:center}
+.btn{position:relative;display:inline-flex;align-items:center;justify-content:center;gap:10px;height:56px;padding:0 26px;border-radius:16px;font-weight:800;font-size:17px;text-decoration:none;border:0;cursor:pointer;transition:transform .3s var(--spring),box-shadow .3s,background .3s,width .4s var(--spring)}
+.btn svg{width:20px;height:20px;flex:none}
+.btn-main{background:var(--green);color:#04130d;box-shadow:0 10px 40px color-mix(in srgb,var(--green) 45%,transparent)}
+.btn-ghost{background:var(--card2);border:1px solid var(--line);color:var(--ink)}
+.btn .lbl,.btn .spin,.btn .ok{transition:opacity .25s,transform .35s var(--spring)}
+.btn .spin,.btn .ok{position:absolute;opacity:0;transform:scale(.4)}
+.btn .spin{width:24px;height:24px;border-radius:50%;border:3px solid rgba(0,0,0,.2);border-top-color:#04130d;animation:spin .7s linear infinite}
+.btn.loading .lbl,.btn.done .lbl{opacity:0;transform:scale(.8)}
+.btn.loading .spin{opacity:1;transform:none}
+.btn.done .ok{opacity:1;transform:none}
+@keyframes spin{to{transform:rotate(360deg)}}
+.ver{font-size:13px;color:var(--ink3);margin-top:12px}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:26px}
+.chip{padding:7px 12px;border-radius:999px;border:1px solid var(--line);background:var(--card);font-size:14px;font-weight:600;color:var(--ink2)}
+.chip b{color:var(--green)}
+.stage{position:relative;height:620px;perspective:1400px}
+.fan{position:absolute;left:50%;top:50%;width:250px;aspect-ratio:9/16;border-radius:30px;overflow:hidden;border:1px solid var(--line);box-shadow:var(--shadow);transform:translate(-50%,-50%);transition:transform 1.1s var(--spring),opacity .6s}
+.fan img{width:100%;height:100%;object-fit:cover}
+.stage.in .fan:nth-of-type(1){transform:translate(-112%,-46%) rotate(-12deg)}
+.stage.in .fan:nth-of-type(2){transform:translate(12%,-46%) rotate(12deg)}
+.stage:hover .fan:nth-of-type(1){transform:translate(-122%,-48%) rotate(-16deg)}
+.stage:hover .fan:nth-of-type(2){transform:translate(22%,-48%) rotate(16deg)}
+.phone{position:absolute;left:50%;top:50%;width:290px;aspect-ratio:9/16;margin:-258px 0 0 -145px;border-radius:38px;padding:9px;background:#05070f;box-shadow:0 40px 90px rgba(0,0,0,.55),inset 0 0 0 2px #2a3150;transform-style:preserve-3d;transition:transform .5s var(--ease)}
+.phone .scr{position:relative;width:100%;height:100%;border-radius:30px;overflow:hidden;background:#0b1020}
+.phone .scr img{width:100%;height:100%;object-fit:cover;transition:transform .4s var(--ease),opacity .5s}
+.phone .glare{position:absolute;inset:0;border-radius:38px;background:radial-gradient(circle at var(--gx,30%) var(--gy,20%),rgba(255,255,255,.22),transparent 45%);pointer-events:none;mix-blend-mode:overlay}
+.phone .ptr{position:absolute;left:50%;top:14px;width:30px;height:30px;margin-left:-15px;border-radius:50%;background:#fff;display:grid;place-items:center;opacity:0;transform:translateY(-30px);transition:opacity .2s;z-index:2}
+.phone .ptr svg{width:18px;height:18px;color:#0b1020}
+.phone .ptr.spin svg{animation:spin .8s linear infinite}
+.phone .hint{position:absolute;bottom:-34px;left:0;right:0;text-align:center;font-size:13px;color:var(--ink3)}
+.phone.flash .scr::after{content:"";position:absolute;inset:0;background:rgba(255,255,255,.18);animation:fl .6s forwards}
+@keyframes fl{to{opacity:0}}
+
+/* ===== режим отключения (фонарик) ===== */
+#lights{position:fixed;inset:0;pointer-events:none;z-index:45;opacity:0;transition:opacity .8s;background:radial-gradient(circle 220px at var(--mx,50%) var(--my,40%),transparent 0,rgba(0,0,0,.55) 60%,rgba(0,0,0,.88) 100%)}
+body.blackout #lights{opacity:1}
+body.blackout .island{background:#2a0b0b}
+body.blackout .island .dot{background:var(--red);box-shadow:0 0 12px var(--red);animation:blink 1s infinite}
+@keyframes blink{50%{opacity:.3}}
+
+/* ===== счётчики ===== */
+.stats{display:grid;grid-template-columns:repeat(5,1fr);gap:14px}
+.stat{padding:22px;position:relative;overflow:hidden;transition:transform .4s var(--spring)}
+.stat:hover{transform:translateY(-6px)}
+.stat::before{content:"";position:absolute;inset:auto -40% -60% auto;width:140px;height:140px;border-radius:50%;background:var(--c,var(--green));opacity:.13;filter:blur(20px)}
+.stat .n{font-size:44px;font-weight:800;letter-spacing:-.03em;font-variant-numeric:tabular-nums;line-height:1}
+.stat .u{font-size:18px;color:var(--ink2);font-weight:700;margin-left:4px}
+.stat p{margin:8px 0 0;color:var(--ink2);font-size:14px}
+
+/* ===== читай-вслед ===== */
+.along{font-size:clamp(24px,3.4vw,40px);line-height:1.3;font-weight:700;letter-spacing:-.015em;max-width:980px;margin:0}
+.along span{color:var(--ink3);opacity:.45;transition:color .35s,opacity .35s}
+.along span.on{color:var(--ink);opacity:1}
+.along span.hl.on{color:var(--green)}
+
+/* ===== сутки ===== */
+.day{display:grid;grid-template-columns:320px 1fr;gap:18px;padding:18px}
+.live{padding:22px;border-radius:18px;background:var(--bg2);border:1px solid var(--line)}
+.ring{position:relative;width:150px;height:150px;margin:6px auto 18px}
+.ring svg{width:100%;height:100%;transform:rotate(-90deg)}
+.ring .bgc{stroke:var(--line)}
+.ring .fg{stroke:var(--green);stroke-linecap:round;filter:drop-shadow(0 0 6px var(--green));transition:stroke-dashoffset .3s}
+.ring .c{position:absolute;inset:0;display:grid;place-content:center;text-align:center}
+.ring .c b{font-size:40px;line-height:1;font-variant-numeric:tabular-nums}
+.ring .c small{color:var(--ink2)}
+.rows{display:grid;gap:10px}
+.row{display:grid;grid-template-columns:4px 1fr auto;gap:10px;align-items:center}
+.row i{height:30px;border-radius:2px;background:var(--c)}
+.row span{color:var(--ink2);font-size:14px}
+.row b{font-variant-numeric:tabular-nums;font-size:18px}
+.row b small{color:var(--ink3);font-weight:600;font-size:12px;margin-left:3px}
+.chart{position:relative;min-width:0}
+.chart svg{width:100%;height:auto;display:block;overflow:visible}
+.chart .grid line{stroke:var(--line)}
+.chart .grid text,.chart .ax text{fill:var(--ink3);font-size:11px;font-family:inherit}
+.legend{display:flex;gap:16px;flex-wrap:wrap;font-size:14px;color:var(--ink2);margin:4px 0 8px}
+.legend i{display:inline-block;width:12px;height:12px;border-radius:3px;background:var(--c);margin-right:6px;vertical-align:-1px}
+.scrub{position:relative;margin-top:14px;height:44px}
+.scrub input{position:absolute;inset:0;width:100%;opacity:0;cursor:ew-resize;margin:0}
+.scrub .track{position:absolute;left:0;right:0;top:20px;height:4px;border-radius:2px;background:var(--line)}
+.scrub .fill{position:absolute;left:0;top:20px;height:4px;border-radius:2px;background:linear-gradient(90deg,var(--blue),var(--yellow),var(--orange));width:var(--p,0%)}
+.scrub .knob{position:absolute;top:8px;left:var(--p,0%);transform:translateX(-50%);padding:4px 10px;border-radius:10px;background:var(--ink);color:var(--bg);font-weight:800;font-size:13px;font-variant-numeric:tabular-nums;pointer-events:none;transition:transform .2s var(--spring)}
+.scrub input:active~.knob{transform:translateX(-50%) scale(1.12)}
+
+/* ===== отключение ===== */
+.out{display:grid;grid-template-columns:1fr 1fr;gap:40px;align-items:center}
+.hold{position:relative;width:180px;height:180px;border-radius:50%;border:0;cursor:pointer;background:var(--card2);box-shadow:var(--shadow);display:grid;place-content:center;text-align:center;font-weight:800;user-select:none;-webkit-user-select:none;touch-action:none;transition:transform .3s var(--spring)}
+.hold:active{transform:scale(.95)}
+.hold::before{content:"";position:absolute;inset:-6px;border-radius:50%;background:conic-gradient(var(--hc,var(--red)) calc(var(--h,0)*1turn),transparent 0);-webkit-mask:radial-gradient(circle,transparent 62%,#000 63%);mask:radial-gradient(circle,transparent 62%,#000 63%)}
+.hold svg{width:44px;height:44px;margin:0 auto 6px;color:var(--hc,var(--red))}
+.hold small{display:block;font-weight:600;color:var(--ink3);font-size:12px;margin-top:4px}
+.stack{position:relative;min-height:300px}
+.note{display:flex;gap:14px;align-items:center;padding:16px 18px;margin-bottom:12px;border-radius:18px;background:var(--card2);border:1px solid var(--line);box-shadow:var(--shadow);transform:translateY(-20px) scale(.96);opacity:0;transition:transform .6s var(--spring),opacity .4s}
+.note.in{transform:none;opacity:1}
+.note .ic{width:40px;height:40px;border-radius:12px;display:grid;place-items:center;background:color-mix(in srgb,var(--c) 18%,transparent);color:var(--c);flex:none}
+.note .ic svg{width:20px;height:20px}
+.note b{display:block}
+.note span{color:var(--ink2);font-size:14px}
+
+/* ===== экраны: вкладки ===== */
+.tabs{position:relative;display:flex;flex-wrap:wrap;gap:4px;padding:5px;border-radius:16px;background:var(--card);border:1px solid var(--line);margin-bottom:28px}
+.tabs button{position:relative;z-index:1;border:0;background:none;padding:10px 14px;border-radius:12px;font-weight:700;font-size:15px;color:var(--ink2);cursor:pointer;transition:color .3s}
+.tabs button[aria-selected="true"]{color:var(--ink)}
+.tabs .pill{position:absolute;border-radius:12px;background:var(--card2);box-shadow:0 4px 18px rgba(0,0,0,.18);border:1px solid var(--line);transition:all .5s var(--spring)}
+.screens{display:grid;grid-template-columns:auto 1fr;gap:56px;align-items:center}
+.flip{position:relative;width:300px;aspect-ratio:9/16;perspective:1600px}
+.flip .page{position:absolute;inset:0;border-radius:34px;overflow:hidden;border:8px solid #05070f;box-shadow:var(--shadow);transition:transform .45s var(--ease);transform-origin:left center;background:#0b1020}
+.flip .page img{width:100%;height:100%;object-fit:cover}
+.flip .page.turn{transform:rotateY(-95deg)}
+.lens{position:absolute;width:150px;height:150px;border-radius:50%;pointer-events:none;border:3px solid rgba(255,255,255,.8);box-shadow:0 12px 40px rgba(0,0,0,.5),inset 0 0 20px rgba(255,255,255,.25);background-repeat:no-repeat;opacity:0;transform:scale(.6);transition:opacity .2s,transform .3s var(--spring);z-index:3}
+.flip:hover .lens{opacity:1;transform:scale(1)}
+.desc h3{font-size:30px;margin:0 0 12px;letter-spacing:-.02em}
+.type{font-size:19px;color:var(--ink2);min-height:7.5em;margin:0}
+.type::after{content:"";display:inline-block;width:2px;height:1.1em;background:var(--green);margin-left:3px;vertical-align:-3px;animation:blink .9s steps(1) infinite}
+
+/* ===== солнце ===== */
+.solar{display:grid;grid-template-columns:1fr 1fr;gap:32px;align-items:center;padding:32px}
+.sw{display:flex;align-items:center;gap:14px;cursor:pointer;font-weight:700;font-size:18px;user-select:none}
+.sw input{position:absolute;opacity:0}
+.sw .t{position:relative;width:64px;height:36px;border-radius:18px;background:var(--line);transition:background .35s;flex:none}
+.sw .t::after{content:"";position:absolute;top:4px;left:4px;width:28px;height:28px;border-radius:50%;background:#fff;box-shadow:0 2px 8px rgba(0,0,0,.3);transition:transform .45s var(--spring),width .25s}
+.sw input:checked+.t{background:var(--yellow)}
+.sw input:checked+.t::after{transform:translateX(28px)}
+.sw:active .t::after{width:34px}
+.sw input:checked+.t::after{left:4px}
+.sw input:focus-visible+.t{outline:2px solid var(--green);outline-offset:3px}
+.tags{display:flex;flex-wrap:wrap;gap:10px;min-height:120px;align-content:flex-start}
+.tag{display:inline-flex;align-items:center;gap:8px;padding:10px 14px;border-radius:14px;background:color-mix(in srgb,var(--yellow) 14%,transparent);border:1px solid color-mix(in srgb,var(--yellow) 40%,transparent);font-weight:700;font-size:15px;transition:transform .5s var(--spring),opacity .35s;transition-delay:calc(var(--i)*60ms)}
+.tag svg{width:16px;height:16px;color:var(--yellow)}
+.tags.off .tag{transform:scale(.3) translateY(20px);opacity:0}
+.tags .none{color:var(--ink2);font-size:15px;width:100%;transition:opacity .4s}
+.tags:not(.off) .none{display:none}
+.sunbig{width:120px;height:120px;color:var(--yellow);transition:transform 1s var(--spring),opacity .5s,filter .5s;filter:drop-shadow(0 0 30px var(--yellow))}
+.sunbig.off{transform:translateY(60px) scale(.5);opacity:.15;filter:none}
+
+/* ===== расчёты ===== */
+.calc{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+.calc .card{padding:26px}
+.calc h3{margin:0 0 6px;font-size:22px}
+.calc .hintx{color:var(--ink3);font-size:14px;margin:0 0 20px}
+.ctrl{margin-bottom:22px}
+.ctrl label,.ctrl .lb{display:flex;justify-content:space-between;font-weight:700;margin-bottom:10px;font-size:15px}
+.ctrl label b,.ctrl .lb b{font-variant-numeric:tabular-nums;color:var(--green)}
+.jelly{position:relative;height:36px}
+.jelly input{position:absolute;inset:0;width:100%;margin:0;opacity:0;cursor:pointer}
+.jelly .tr{position:absolute;left:0;right:0;top:16px;height:6px;border-radius:3px;background:var(--line)}
+.jelly .fi{position:absolute;left:0;top:16px;height:6px;border-radius:3px;background:var(--green);width:var(--p)}
+.jelly .th{position:absolute;top:6px;left:var(--p);width:26px;height:26px;margin-left:-13px;border-radius:50%;background:#fff;box-shadow:0 3px 12px rgba(0,0,0,.35);pointer-events:none;transform:scale(var(--sx,1),var(--sy,1));transition:transform .5s var(--spring)}
+.dialbox{display:flex;align-items:center;gap:22px;flex-wrap:wrap}
+.dial{position:relative;width:150px;height:150px;border-radius:50%;background:radial-gradient(circle at 40% 35%,var(--card2),var(--bg2));border:1px solid var(--line);box-shadow:var(--shadow);touch-action:none;cursor:grab;flex:none}
+.dial .ptr{position:absolute;left:50%;top:50%;width:6px;height:50px;margin:-50px 0 0 -3px;border-radius:3px;background:var(--green);transform-origin:50% 100%;transform:rotate(var(--a,0deg));transition:transform .35s var(--spring);box-shadow:0 0 10px var(--green)}
+.dial .tick{position:absolute;left:50%;top:50%;width:2px;height:8px;margin-left:-1px;background:var(--ink3);transform-origin:50% 0}
+.dial .tick.on{background:var(--green)}
+.dial .val{position:absolute;inset:0;display:grid;place-content:center;text-align:center;pointer-events:none;padding-top:46px}
+.dial .val b{font-size:18px}
+.dial .val small{color:var(--ink3);font-size:11px}
+.wheel{position:relative;height:150px;width:110px;overflow-y:auto;scroll-snap-type:y mandatory;-webkit-mask:linear-gradient(transparent,#000 35%,#000 65%,transparent);mask:linear-gradient(transparent,#000 35%,#000 65%,transparent);scrollbar-width:none;perspective:400px;border-radius:14px}
+.wheel::-webkit-scrollbar{display:none}
+.wheel div{height:50px;line-height:50px;text-align:center;scroll-snap-align:center;font-weight:800;font-size:22px;font-variant-numeric:tabular-nums;color:var(--ink3);transition:color .2s}
+.wheel div.on{color:var(--ink)}
+.wheel .pad{height:50px}
+.wheelwrap{position:relative}
+.wheelwrap::before{content:"";position:absolute;left:0;right:0;top:50px;height:50px;border-radius:12px;background:var(--card2);border:1px solid var(--line);pointer-events:none}
+.big{font-size:clamp(40px,6vw,64px);font-weight:800;letter-spacing:-.03em;line-height:1;display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}
+.big small{font-size:20px;color:var(--ink2);font-weight:700}
+.odo{display:inline-flex;font-variant-numeric:tabular-nums}
+.odo .d{display:inline-block;height:1em;overflow:hidden;position:relative}
+.odo .d i{display:block;font-style:normal;transition:transform .8s var(--spring)}
+.odo .d i b{display:block;height:1em;font-weight:inherit}
+.planswitch{position:relative;display:inline-flex;padding:4px;border-radius:14px;background:var(--bg2);border:1px solid var(--line);margin-bottom:22px}
+.planswitch button{position:relative;z-index:1;border:0;background:none;padding:8px 18px;font-weight:700;cursor:pointer;color:var(--ink2);transition:color .3s}
+.planswitch button[aria-pressed="true"]{color:#04130d}
+.planswitch .pill{position:absolute;top:4px;bottom:4px;border-radius:10px;background:var(--green);transition:all .45s var(--spring)}
+.stepper{display:inline-flex;align-items:center;border:1px solid var(--line);border-radius:14px;background:var(--bg2);overflow:hidden}
+.stepper button{width:44px;height:44px;border:0;background:none;font-size:22px;font-weight:700;cursor:pointer;transition:background .2s}
+.stepper button:hover{background:var(--card2)}
+.stepper button:active{transform:scale(.88)}
+.stepper output{min-width:80px;text-align:center;font-weight:800;font-variant-numeric:tabular-nums;font-size:18px}
+.stepper output.up{animation:up .35s var(--spring)}
+.stepper output.dn{animation:dn .35s var(--spring)}
+@keyframes up{from{transform:translateY(10px);opacity:0}}
+@keyframes dn{from{transform:translateY(-10px);opacity:0}}
+
+/* ===== безопасность ===== */
+.safe{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+.safe .card{padding:26px}
+.change{display:flex;align-items:center;gap:14px;font-size:28px;font-weight:800;margin:14px 0 24px;flex-wrap:wrap}
+.change s{color:var(--ink3);text-decoration-thickness:2px}
+.change em{font-style:normal;color:var(--green)}
+.slide{position:relative;height:60px;border-radius:30px;background:var(--bg2);border:1px solid var(--line);overflow:hidden;user-select:none;-webkit-user-select:none}
+.slide .lab{position:absolute;inset:0;display:grid;place-items:center;font-weight:700;color:var(--ink2);background:linear-gradient(90deg,var(--ink3) 0,var(--ink) 50%,var(--ink3) 100%) 0 0/200% 100%;-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;animation:shim 2.4s linear infinite;padding-left:40px}
+@keyframes shim{to{background-position:-200% 0}}
+.slide .fillx{position:absolute;left:0;top:0;bottom:0;width:calc(var(--x,0px) + 60px);background:color-mix(in srgb,var(--green) 22%,transparent)}
+.slide .th{position:absolute;left:4px;top:4px;width:52px;height:52px;border-radius:50%;background:var(--green);display:grid;place-items:center;transform:translateX(var(--x,0px));cursor:grab;touch-action:none;color:#04130d}
+.slide .th svg{width:22px;height:22px}
+.slide.back .th,.slide.back .fillx{transition:all .45s var(--spring)}
+.slide.ok .lab{animation:none;-webkit-text-fill-color:var(--green)}
+.steps{list-style:none;margin:0;padding:0;display:grid;gap:4px}
+.steps li{display:grid;grid-template-columns:30px 1fr;gap:12px;align-items:start;padding:10px 0;color:var(--ink3);transition:color .3s}
+.steps li .s{width:26px;height:26px;border-radius:50%;border:2px solid var(--line);display:grid;place-items:center;transition:all .4s var(--spring)}
+.steps li .s svg{width:14px;height:14px;opacity:0;transform:scale(0);transition:all .4s var(--spring)}
+.steps li.run{color:var(--ink)}
+.steps li.run .s{border-color:var(--green);border-top-color:transparent;animation:spin .8s linear infinite}
+.steps li.done{color:var(--ink)}
+.steps li.done .s{background:var(--green);border-color:var(--green);color:#04130d}
+.steps li.done .s svg{opacity:1;transform:none}
+.steps small{display:block;color:var(--ink3);font-size:13px}
+.shine{background:linear-gradient(90deg,var(--ink3),var(--ink),var(--ink3)) 0 0/200% 100%;-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;animation:shim 1.6s linear infinite}
+.term{border-bottom:2px dotted var(--green);cursor:help;font-weight:700}
+#tip{position:fixed;z-index:70;max-width:280px;padding:10px 14px;border-radius:14px;background:var(--ink);color:var(--bg);font-size:14px;line-height:1.4;pointer-events:none;opacity:0;transform:scale(.9);transition:opacity .2s,transform .35s var(--spring),left .35s var(--spring),top .35s var(--spring),width .35s var(--spring)}
+#tip.on{opacity:1;transform:none}
+
+/* ===== колода ===== */
+.deckbox{display:grid;place-items:center;gap:22px}
+.deck{position:relative;width:270px;aspect-ratio:9/16}
+.deck .c{position:absolute;inset:0;border-radius:30px;overflow:hidden;border:7px solid #05070f;box-shadow:var(--shadow);transition:transform .5s var(--spring),opacity .4s;touch-action:pan-y;cursor:grab;background:#0b1020}
+.deck .c img{width:100%;height:100%;object-fit:cover;pointer-events:none}
+.deck .c.drag{transition:none;cursor:grabbing}
+.dots{display:flex;gap:8px;align-items:center}
+.dots i{width:8px;height:8px;border-radius:4px;background:var(--line);transition:width .4s var(--spring),background .3s}
+.dots i.on{width:26px;background:var(--green)}
+.deckbtns{display:flex;gap:10px}
+
+/* ===== старт ===== */
+.start{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+.start .card{padding:26px}
+.chk{display:flex;gap:14px;align-items:center;padding:14px;border-radius:14px;cursor:pointer;transition:background .2s;user-select:none}
+.chk:hover{background:var(--card2)}
+.chk input{position:absolute;opacity:0}
+.chk .bx{width:26px;height:26px;border-radius:8px;border:2px solid var(--ink3);display:grid;place-items:center;flex:none;transition:all .3s var(--spring)}
+.chk .bx svg{width:16px;height:16px;stroke-dasharray:24;stroke-dashoffset:24;transition:stroke-dashoffset .35s .1s}
+.chk input:checked+.bx{background:var(--green);border-color:var(--green);color:#04130d;transform:scale(1.1)}
+.chk input:checked+.bx svg{stroke-dashoffset:0}
+.chk input:checked~span{color:var(--ink2);text-decoration:line-through;text-decoration-color:var(--green)}
+.chk input:focus-visible+.bx{outline:2px solid var(--green);outline-offset:3px}
+.ready{margin-top:14px;font-weight:700;color:var(--green);opacity:0;transform:translateY(8px);transition:all .4s var(--spring)}
+.ready.on{opacity:1;transform:none}
+.prog{position:relative;padding-left:44px}
+.prog::before{content:"";position:absolute;left:15px;top:8px;bottom:8px;width:2px;background:var(--line)}
+.prog::after{content:"";position:absolute;left:15px;top:8px;width:2px;height:calc(var(--sp,0)*(100% - 16px));background:var(--green);transition:height 1s var(--ease)}
+.prog li{list-style:none;position:relative;padding:4px 0 22px}
+.prog li::before{content:attr(data-n);position:absolute;left:-44px;top:0;width:32px;height:32px;border-radius:50%;display:grid;place-items:center;background:var(--bg2);border:2px solid var(--line);font-weight:800;font-size:14px;z-index:1;transition:all .4s var(--spring)}
+.prog li.on::before{background:var(--green);border-color:var(--green);color:#04130d;transform:scale(1.1)}
+.prog b{display:block;font-size:17px}
+.prog span{color:var(--ink2);font-size:15px}
+
+/* ===== вопросы ===== */
+.faq{display:grid;gap:12px}
+.q{overflow:hidden;transition:background .3s}
+.q button{width:100%;display:flex;justify-content:space-between;align-items:center;gap:16px;padding:20px 22px;border:0;background:none;text-align:left;font-weight:700;font-size:18px;cursor:pointer}
+.q button i{width:30px;height:30px;border-radius:50%;background:var(--card2);display:grid;place-items:center;flex:none;transition:transform .45s var(--spring),background .3s}
+.q button i svg{width:16px;height:16px}
+.q.open button i{transform:rotate(45deg);background:var(--green);color:#04130d}
+.q .a{display:grid;grid-template-rows:0fr;transition:grid-template-rows .5s var(--ease)}
+.q.open .a{grid-template-rows:1fr}
+.q .a>div{overflow:hidden}
+.q .a p{margin:0;padding:0 22px 22px;color:var(--ink2);font-size:16.5px}
+.q .a p .w{opacity:0;animation:wi .35s forwards}
+@keyframes wi{to{opacity:1}}
+.goo{display:inline-flex;gap:6px;padding:0 22px 22px;filter:url(#goo)}
+.goo i{width:12px;height:12px;border-radius:50%;background:var(--green);animation:goo 1s ease-in-out infinite}
+.goo i:nth-child(2){animation-delay:.15s}.goo i:nth-child(3){animation-delay:.3s}
+@keyframes goo{50%{transform:translateY(-8px) scale(1.3)}}
+
+/* ===== разработчик ===== */
+.pass{display:grid;grid-template-columns:1fr auto;max-width:820px;margin:0 auto;overflow:hidden;transform-style:preserve-3d;transition:transform .5s var(--ease)}
+.pass>*{min-width:0}.pass .main{padding:30px}
+.pass .stub{position:relative;padding:30px 26px;border-left:2px dashed var(--line);display:grid;place-items:center;gap:14px;text-align:center}
+.pass .stub::before,.pass .stub::after{content:"";position:absolute;left:-14px;width:26px;height:26px;border-radius:50%;background:var(--bg)}
+.pass .stub::before{top:-13px}.pass .stub::after{bottom:-13px}
+.pass .who{display:flex;align-items:center;gap:16px;margin-bottom:22px}
+.pass .who img{width:64px;height:64px;border-radius:18px}
+.pass .who b{font-size:22px;display:block}
+.pass .who span{color:var(--ink2);font-size:14px}
+.contacts{display:grid;gap:10px}
+.ct{min-width:0;display:flex;align-items:center;gap:12px;padding:12px 14px;border-radius:14px;background:var(--bg2);border:1px solid var(--line)}
+.ct svg{width:18px;height:18px;color:var(--green);flex:none}
+.ct a{text-decoration:none;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0;flex:1}
+.copy{position:relative;width:34px;height:34px;border-radius:10px;border:1px solid var(--line);background:var(--card2);cursor:pointer;display:grid;place-items:center;flex:none}
+.copy svg{position:absolute;width:16px;height:16px;transition:transform .35s var(--spring),opacity .2s;color:var(--ink)}
+.copy .y{opacity:0;transform:scale(0) rotate(-45deg);color:var(--green)}
+.copy.ok .n{opacity:0;transform:scale(0)}
+.copy.ok .y{opacity:1;transform:none}
+.heart{position:relative;width:64px;height:64px;border-radius:50%;border:1px solid var(--line);background:var(--card2);cursor:pointer;display:grid;place-items:center}
+.heart svg{width:28px;height:28px;transition:transform .4s var(--spring),color .3s,fill .3s;color:var(--ink2)}
+.heart.on svg{color:var(--red);fill:var(--red);transform:scale(1.15)}
+.heart .p{position:absolute;left:50%;top:50%;width:8px;height:8px;margin:-4px;border-radius:50%;pointer-events:none;animation:burst .7s ease-out forwards}
+@keyframes burst{to{transform:translate(var(--dx),var(--dy)) scale(0);opacity:0}}
+.share{position:relative}
+.pop{position:absolute;bottom:calc(100% + 10px);left:50%;width:220px;margin-left:-110px;padding:8px;border-radius:16px;background:var(--card2);border:1px solid var(--line);box-shadow:var(--shadow);transform-origin:50% 100%;transform:scale(.3) translateY(20px);opacity:0;pointer-events:none;transition:transform .45s var(--spring),opacity .25s;z-index:5;text-align:left}
+.share.open .pop{transform:none;opacity:1;pointer-events:auto}
+.pop a,.pop button{display:flex;align-items:center;gap:10px;width:100%;padding:10px 12px;border-radius:10px;border:0;background:none;text-decoration:none;font-weight:700;font-size:15px;cursor:pointer}
+.pop a:hover,.pop button:hover{background:var(--bg2)}
+.pop svg{width:16px;height:16px}
+
+/* ===== подвал ===== */
+footer{padding:60px 0 120px;text-align:center}
+.dock{display:inline-flex;align-items:flex-end;gap:8px;padding:10px;border-radius:24px;background:var(--glass);border:1px solid var(--line);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);height:76px;margin-bottom:30px}
+.dock a{position:relative;width:52px;height:52px;border-radius:15px;background:var(--card2);border:1px solid var(--line);display:grid;place-items:center;transform-origin:50% 100%;transform:scale(var(--s,1));transition:transform .2s var(--spring);text-decoration:none}
+.dock a svg{width:22px;height:22px}
+.dock a span{position:absolute;bottom:calc(100% + 8px);left:50%;transform:translateX(-50%);padding:4px 8px;border-radius:8px;background:var(--ink);color:var(--bg);font-size:12px;font-weight:700;white-space:nowrap;opacity:0;transition:opacity .2s;pointer-events:none}
+.dock a:hover span,.dock a:focus-visible span{opacity:1}
+.disc{max-width:760px;margin:0 auto 14px;color:var(--ink3);font-size:14px}
+.flinks{display:flex;gap:18px;justify-content:center;flex-wrap:wrap;font-size:14px;color:var(--ink2)}
+
+/* ===== нижняя панель (телефон) ===== */
+.bbar{display:none}
+/* ===== палитра команд ===== */
+#cmdk{position:fixed;inset:0;z-index:80;display:grid;place-items:start center;padding-top:14vh;background:rgba(5,7,15,.5);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);opacity:0;pointer-events:none;transition:opacity .25s}
+#cmdk.on{opacity:1;pointer-events:auto}
+#cmdk .box{width:min(560px,calc(100% - 32px));border-radius:20px;background:var(--bg2);border:1px solid var(--line);box-shadow:var(--shadow);overflow:hidden;transform:scale(.94) translateY(-10px);transition:transform .35s var(--spring)}
+#cmdk.on .box{transform:none}
+#cmdk input{width:100%;border:0;border-bottom:1px solid var(--line);background:none;padding:18px 20px;font:inherit;font-size:17px;color:var(--ink);outline:none}
+#cmdk ul{list-style:none;margin:0;padding:8px;max-height:50vh;overflow:auto}
+#cmdk li{display:flex;align-items:center;gap:12px;padding:12px 14px;border-radius:12px;cursor:pointer;font-weight:600}
+#cmdk li svg{width:18px;height:18px;color:var(--ink3)}
+#cmdk li.sel{background:var(--card2)}
+#cmdk li.sel svg{color:var(--green)}
+#cmdk kbd,.kbd{font:600 12px Manrope,sans-serif;padding:2px 6px;border-radius:6px;border:1px solid var(--line);color:var(--ink3);margin-left:auto}
+
+/* ===== адаптация ===== */
+@media (max-width:1000px){
+  .stats{grid-template-columns:repeat(3,1fr)}
+  .hero,.out,.screens,.solar,.calc,.safe,.start,.day{grid-template-columns:1fr}
+  .screens{justify-items:center;gap:30px}
+  .desc{text-align:center}
+  .stage{height:560px}
+  .links{display:none}
+  .seg{margin-left:auto}
+}
+@media (max-width:640px){
+  section{padding:70px 0}
+  #hero{padding-top:110px}
+  .stats{grid-template-columns:repeat(2,1fr)}
+  .stats .stat:last-child{grid-column:1/-1}
+  .stage{height:500px}
+  .phone{width:240px;margin:-213px 0 0 -120px}
+  .fan{width:200px}
+  .flip{width:250px}
+  .nav{gap:8px;padding:6px 6px 6px 10px}
+  .brand span{display:none}
+  .seg button{padding:6px 8px}
+  .cord .tip{display:none}
+  .pass{grid-template-columns:1fr}
+  .pass .stub{border-left:0;border-top:2px dashed var(--line);grid-auto-flow:column}
+  .pass .stub::before,.pass .stub::after{left:auto;top:-13px}
+  .pass .stub::before{left:-13px}.pass .stub::after{right:-13px;bottom:auto}
+  .day{padding:10px}
+  .chart .grid text,.chart .ax text{font-size:22px}
+  .bbar{display:flex;position:fixed;left:12px;right:12px;bottom:calc(12px + env(safe-area-inset-bottom));z-index:50;padding:6px;border-radius:20px;background:var(--glass);border:1px solid var(--line);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px)}
+  .bbar a{position:relative;z-index:1;flex:1;display:grid;justify-items:center;gap:2px;padding:6px 0;text-decoration:none;font-size:11px;font-weight:700;color:var(--ink3);transition:color .3s}
+  .bbar a svg{width:20px;height:20px}
+  .bbar a.on{color:var(--ink)}
+  .bbar .pill{position:absolute;top:6px;bottom:6px;border-radius:14px;background:var(--card2);transition:all .45s var(--spring)}
+  .dock{gap:4px;padding:8px;height:64px}
+  .dock a{width:42px;height:42px}
+  .kbd{display:none}
+  .h-cmd{display:none}
+}
+@media (prefers-reduced-motion:reduce){
+  *,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important;scroll-behavior:auto!important}
+  .rv{opacity:1;transform:none}
+}
+</style>
+</head>
+<body>
+<div id="progress"></div>
+<div id="lights"></div>
+<svg width="0" height="0" style="position:absolute"><defs><filter id="goo"><feGaussianBlur in="SourceGraphic" stdDeviation="4" result="b"/><feColorMatrix in="b" mode="matrix" values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 20 -8"/></filter></defs></svg>
+
+<!-- значки -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-dl" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m0 0l-5-5m5 5l5-5M4 21h16"/></symbol>
+  <symbol id="i-gh" viewBox="0 0 24 24" fill="currentColor"><path d="M12 .5C5.7.5.5 5.7.5 12c0 5.1 3.3 9.4 7.9 10.9.6.1.8-.2.8-.6v-2c-3.2.7-3.9-1.5-3.9-1.5-.5-1.3-1.3-1.7-1.3-1.7-1-.7.1-.7.1-.7 1.2.1 1.8 1.2 1.8 1.2 1 1.8 2.8 1.3 3.5 1 .1-.8.4-1.3.7-1.6-2.6-.3-5.3-1.3-5.3-5.7 0-1.3.5-2.3 1.2-3.1-.1-.3-.5-1.5.1-3.1 0 0 1-.3 3.3 1.2a11.4 11.4 0 016 0C17 4.7 18 5 18 5c.7 1.6.3 2.8.1 3.1.8.8 1.2 1.8 1.2 3.1 0 4.4-2.7 5.4-5.3 5.7.4.4.8 1.1.8 2.2v3.2c0 .3.2.7.8.6A11.5 11.5 0 0023.5 12C23.5 5.7 18.3.5 12 .5z"/></symbol>
+  <symbol id="i-mail" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M3 7l9 6 9-6"/></symbol>
+  <symbol id="i-phone" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4h4l2 5-2.5 1.5a11 11 0 005 5L15 13l5 2v4a2 2 0 01-2 2A16 16 0 013 6a2 2 0 012-2"/></symbol>
+  <symbol id="i-shield" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/><path d="M9 12l2 2 4-4"/></symbol>
+  <symbol id="i-file" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H7a2 2 0 00-2 2v14a2 2 0 002 2h10a2 2 0 002-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h6"/></symbol>
+  <symbol id="i-up" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5m0 0l-6 6m6-6l6 6"/></symbol>
+  <symbol id="i-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4.5"/><path d="M12 1.5v2.5M12 20v2.5M1.5 12H4M20 12h2.5M4.6 4.6l1.8 1.8M17.6 17.6l1.8 1.8M4.6 19.4l1.8-1.8M17.6 6.4l1.8-1.8"/></symbol>
+  <symbol id="i-bolt" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M13 2L4 14h7l-1 8 9-12h-7z"/></symbol>
+  <symbol id="i-off" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2L4 14h7l-1 8 9-12h-7zM3 3l18 18"/></symbol>
+  <symbol id="i-bat" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="7" width="17" height="10" rx="2.5"/><path d="M22 11v2M6 10v4M10 10v4"/></symbol>
+  <symbol id="i-home" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l9-7 9 7v9a1 1 0 01-1 1h-5v-6H9v6H4a1 1 0 01-1-1z"/></symbol>
+  <symbol id="i-heart" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M12 20s-7-4.4-9-9a5 5 0 019-3 5 5 0 019 3c-2 4.6-9 9-9 9z"/></symbol>
+  <symbol id="i-share" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="M8.6 13.5l6.8 4M15.4 6.5l-6.8 4"/></symbol>
+  <symbol id="i-copy" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><rect x="8" y="8" width="13" height="13" rx="3"/><path d="M16 8V5a2 2 0 00-2-2H5a2 2 0 00-2 2v9a2 2 0 002 2h3"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="i-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14m-6-6l6 6-6 6"/></symbol>
+  <symbol id="i-search" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></symbol>
+  <symbol id="i-refresh" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12a8 8 0 11-2.3-5.7M20 4v5h-5"/></symbol>
+  <symbol id="i-grid" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 2v6M15 2v6M6 8h12v4a6 6 0 01-12 0zM12 18v4"/></symbol>
+  <symbol id="i-calc" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="4" y="2" width="16" height="20" rx="3"/><path d="M8 6h8M8 11h.01M12 11h.01M16 11h.01M8 15h.01M12 15h.01M16 15h.01M8 18h8"/></symbol>
+  <symbol id="i-q" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="10"/><path d="M9.5 9a2.5 2.5 0 015 .5c0 1.7-2.5 2-2.5 3.5M12 17h.01"/></symbol>
+  <symbol id="i-screen" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="6" y="2" width="12" height="20" rx="3"/><path d="M11 18h2"/></symbol>
+  <symbol id="i-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M21 13A9 9 0 1111 3a7 7 0 0010 10z"/></symbol>
+  <symbol id="i-globe" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M2 12h20M12 2a15 15 0 010 20M12 2a15 15 0 000 20"/></symbol>
+  <symbol id="i-tg" viewBox="0 0 24 24" fill="currentColor"><path d="M21.9 4.3l-3.2 15.1c-.2 1-.9 1.3-1.8.8l-4.9-3.6-2.4 2.3c-.3.3-.5.5-1 .5l.3-5 9.2-8.3c.4-.4-.1-.6-.6-.2L6.2 13 1.4 11.5c-1-.3-1-1 .2-1.5L20.6 2.8c.9-.3 1.6.2 1.3 1.5z"/></symbol>
+</svg>
+
+<header class="nav" id="nav">
+  <a class="brand" href="#hero"><img src="site/icon-192.png" alt=""><span>Monitor for LuxPower</span></a>
+  <nav class="links" aria-label="menu">
+    <a class="roll" href="#day"><span data-t="nav.live"></span></a>
+    <a class="roll" href="#screens"><span data-t="nav.screens"></span></a>
+    <a class="roll" href="#calc"><span data-t="nav.calc"></span></a>
+    <a class="roll" href="#faq"><span data-t="nav.faq"></span></a>
+  </nav>
+  <div class="seg" id="lang" role="group" aria-label="Language">
+    <span class="pill"></span>
+    <button data-l="uk" aria-pressed="false">UA</button><button data-l="ru" aria-pressed="false">RU</button><button data-l="en" aria-pressed="false">EN</button>
+  </div>
+  <button class="iconbtn h-cmd" id="cmdBtn" data-t-aria="cmd.open"><svg><use href="#i-search"/></svg></button>
+  <div class="cord" id="cord" role="button" tabindex="0" data-t-aria="cord"><span class="string"></span><span class="knob"></span><span class="tip" data-t="cord"></span></div>
+</header>
+
+<main>
+<!-- ===== первый экран ===== -->
+<section id="hero">
+  <div class="orb" aria-hidden="true"><i></i><i></i><i></i></div>
+  <div class="wrap hero">
+    <div>
+      <div class="island" id="island" aria-live="polite"><span class="dot"></span><span class="txt" id="islandTxt"></span></div>
+      <h1><span class="scr" id="scrTitle">Monitor</span><span class="wave" id="waveTitle">for LuxPower</span></h1>
+      <p class="lead rv"><span data-t="hero.lead1"></span> <span class="wroll" id="wroll"><span class="wl"></span></span> <span data-t="hero.lead2"></span> <span class="marker" data-t="hero.marker"></span></p>
+      <div class="cta rv">
+        <a class="btn btn-main mag" id="dl" href="https://github.com/serviszbirka-droid/luxpower-app/releases/latest">
+          <span class="lbl" style="display:inline-flex;gap:10px;align-items:center"><svg><use href="#i-dl"/></svg><span data-t="dl"></span></span>
+          <span class="spin"></span>
+          <span class="ok" style="display:inline-flex;gap:8px;align-items:center"><svg><use href="#i-check"/></svg><span data-t="dl.ok"></span></span>
+        </a>
+        <a class="btn btn-ghost mag" href="#screens"><span data-t="hero.see"></span><svg><use href="#i-arrow"/></svg></a>
+      </div>
+      <div class="ver" id="ver" data-t="dl.note"></div>
+      <div class="chips rv">
+        <span class="chip"><b data-t="chip.free"></b></span>
+        <span class="chip" data-t="chip.ads"></span>
+        <span class="chip">Android 7.0+</span>
+        <span class="chip" data-t="chip.demo"></span>
+        <span class="chip">UA · RU · EN</span>
+      </div>
+    </div>
+    <div class="stage" id="stage">
+      <div class="fan"><img data-shot="2-today" alt=""></div>
+      <div class="fan"><img data-shot="5-cost" alt=""></div>
+      <div class="phone" id="phone">
+        <div class="scr" id="phoneScr"><div class="ptr" id="ptr"><svg><use href="#i-refresh"/></svg></div><img id="heroShot" data-shot="1-now" alt=""></div>
+        <div class="glare"></div>
+        <div class="hint" data-t="hero.pull"></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ===== цифры ===== -->
+<section id="stats" style="padding-top:20px">
+  <div class="wrap stats">
+    <div class="card stat rv" style="--c:var(--green)"><div><span class="n" data-count="30">0</span><span class="u" data-t="u.s"></span></div><p data-t="st.refresh"></p></div>
+    <div class="card stat rv" style="--c:var(--blue)"><div><span class="n" data-count="7">0</span></div><p data-t="st.screens"></p></div>
+    <div class="card stat rv" style="--c:var(--orange)"><div><span class="n" data-count="30">0</span><span class="u" data-t="u.days"></span></div><p data-t="st.journal"></p></div>
+    <div class="card stat rv" style="--c:var(--yellow)"><div><span class="n" data-count="3">0</span></div><p data-t="st.langs"></p></div>
+    <div class="card stat rv" style="--c:var(--red)"><div><span class="n" data-count="0">0</span><span class="u" data-t="u.uah"></span></div><p data-t="st.price"></p></div>
+  </div>
+</section>
+
+<!-- ===== о приложении: читай вслед ===== -->
+<section id="about">
+  <div class="wrap"><span class="kicker" data-t="about.k"></span><p class="along" id="along"></p></div>
+</section>
+
+<!-- ===== сутки дома ===== -->
+<section id="day">
+  <div class="wrap">
+    <span class="kicker rv" data-t="day.k"></span>
+    <h2 class="rv scramble" data-t="day.h"></h2>
+    <p class="sub rv" data-t="day.sub"></p>
+    <div class="card day rv">
+      <div class="live">
+        <div class="ring"><svg viewBox="0 0 120 120"><circle class="bgc" cx="60" cy="60" r="52" fill="none" stroke-width="10"/><circle class="fg" id="socArc" cx="60" cy="60" r="52" fill="none" stroke-width="10" stroke-dasharray="326.7" stroke-dashoffset="100"/></svg><div class="c"><b id="socV">0</b><small id="socL"></small></div></div>
+        <div class="rows">
+          <div class="row" style="--c:var(--yellow)"><i></i><span data-t="m.sun"></span><b><span id="vPv">0</span><small data-t="u.w"></small></b></div>
+          <div class="row" style="--c:var(--blue)"><i></i><span data-t="m.grid"></span><b><span id="vGrid">0</span><small data-t="u.w"></small></b></div>
+          <div class="row" style="--c:var(--orange)"><i></i><span data-t="m.load"></span><b><span id="vLoad">0</span><small data-t="u.w"></small></b></div>
+          <div class="row" style="--c:var(--green)"><i></i><span id="batL" data-t="m.bat"></span><b><span id="vBat">0</span><small data-t="u.w"></small></b></div>
+        </div>
+      </div>
+      <div class="chart">
+        <div class="legend"><span style="--c:var(--yellow)"><i></i><span data-t="m.sun"></span></span><span style="--c:var(--orange)"><i></i><span data-t="m.load"></span></span><span style="--c:var(--blue)"><i></i><span data-t="m.grid"></span></span></div>
+        <svg id="chart" viewBox="0 0 640 260" role="img" data-t-aria="day.h"></svg>
+        <div class="scrub" id="scrub"><input type="range" min="0" max="287" value="0" id="scrubIn" data-t-aria="day.time"><div class="track"></div><div class="fill"></div><div class="knob" id="scrubT">00:00</div></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ===== отключение ===== -->
+<section id="outage">
+  <div class="wrap out">
+    <div>
+      <span class="kicker rv" data-t="out.k"></span>
+      <h2 class="rv scramble" data-t="out.h"></h2>
+      <p class="sub rv" data-t="out.sub"></p>
+      <button class="hold rv" id="hold"><svg><use href="#i-off"/></svg><span id="holdT" data-t="out.hold"></span><small data-t="out.holdS"></small></button>
+    </div>
+    <div class="stack" id="stack" aria-live="polite"></div>
+  </div>
+</section>
+
+<!-- ===== экраны ===== -->
+<section id="screens">
+  <div class="wrap">
+    <span class="kicker rv" data-t="sc.k"></span>
+    <h2 class="rv scramble" data-t="sc.h"></h2>
+    <div class="tabs rv" id="tabs" role="tablist"><span class="pill"></span></div>
+    <div class="screens">
+      <div class="flip" id="flip"><div class="page" id="flipPage"><img id="flipImg" alt=""></div><div class="lens" id="lens"></div></div>
+      <div class="desc"><h3 id="tabH"></h3><p class="type" id="tabP"></p></div>
+    </div>
+  </div>
+</section>
+
+<!-- ===== солнце ===== -->
+<section id="solar">
+  <div class="wrap">
+    <div class="card solar rv">
+      <div>
+        <span class="kicker" data-t="pv.k"></span>
+        <h2 class="scramble" data-t="pv.h"></h2>
+        <p class="sub" style="margin-bottom:24px" data-t="pv.sub"></p>
+        <label class="sw"><input type="checkbox" id="pvSw" checked><span class="t"></span><span data-t="pv.sw"></span></label>
+      </div>
+      <div style="display:grid;justify-items:center;gap:20px">
+        <svg class="sunbig" id="sunBig"><use href="#i-sun"/></svg>
+        <div class="tags" id="tags"></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ===== расчёты ===== -->
+<section id="calc">
+  <div class="wrap">
+    <span class="kicker rv" data-t="calc.k"></span>
+    <h2 class="rv scramble" data-t="calc.h"></h2>
+    <p class="sub rv" data-t="calc.sub"></p>
+    <div class="calc">
+      <div class="card rv">
+        <h3 data-t="bk.h"></h3><p class="hintx" data-t="bk.hint"></p>
+        <div class="dialbox ctrl">
+          <div><div class="lb"><span data-t="bk.cap"></span></div><div class="dial" id="dial" tabindex="0" role="slider" data-t-aria="bk.cap"><span class="ptr"></span><div class="val"><b id="dialV"></b><small data-t="u.kwh"></small></div></div></div>
+          <div><div class="lb"><span data-t="bk.cut"></span></div><div class="wheelwrap"><div class="wheel" id="wheel" tabindex="0" data-t-aria="bk.cut"></div></div></div>
+        </div>
+        <div class="ctrl"><label for="loadIn"><span data-t="bk.load"></span><b><span id="loadV"></span> <span data-t="u.w"></span></b></label><div class="jelly" id="loadJ"><input type="range" id="loadIn" min="100" max="5000" step="50" value="600"><div class="tr"></div><div class="fi"></div><div class="th"></div></div></div>
+        <div class="big"><span>≈</span><span class="odo" id="bkH"></span><small data-t="u.h"></small><span class="odo" id="bkM"></span><small data-t="u.min"></small></div>
+      </div>
+      <div class="card rv">
+        <h3 data-t="co.h"></h3><p class="hintx" data-t="co.hint"></p>
+        <div class="planswitch" id="plan"><span class="pill"></span><button data-p="m" aria-pressed="true" data-t="co.month"></button><button data-p="y" aria-pressed="false" data-t="co.year"></button></div>
+        <div class="ctrl"><label for="kwhIn"><span data-t="co.use"></span><b><span id="kwhV"></span> <span data-t="u.kwh"></span></b></label><div class="jelly" id="kwhJ"><input type="range" id="kwhIn" min="50" max="1500" step="10" value="300"><div class="tr"></div><div class="fi"></div><div class="th"></div></div></div>
+        <div class="ctrl"><div class="lb"><span data-t="co.price"></span></div><div class="stepper"><button id="pMinus" aria-label="−">−</button><output id="priceV">4,32</output><button id="pPlus" aria-label="+">+</button></div></div>
+        <div class="big"><span class="odo" id="costV"></span><small data-t="u.uah"></small></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ===== безопасность настроек ===== -->
+<section id="safe">
+  <div class="wrap">
+    <span class="kicker rv" data-t="sf.k"></span>
+    <h2 class="rv scramble" data-t="sf.h"></h2>
+    <p class="sub rv" id="sfSub"></p>
+    <div class="safe">
+      <div class="card rv">
+        <b data-t="sf.param"></b>
+        <div class="change"><s>20%</s><svg width="26" height="26"><use href="#i-arrow"/></svg><em>25%</em></div>
+        <div class="slide" id="slide"><div class="fillx"></div><div class="lab" id="slideL" data-t="sf.slide"></div><div class="th" id="slideTh" role="slider" tabindex="0" data-t-aria="sf.slide"><svg><use href="#i-arrow"/></svg></div></div>
+      </div>
+      <div class="card rv"><ol class="steps" id="steps"></ol></div>
+    </div>
+  </div>
+</section>
+
+<!-- ===== колода скриншотов ===== -->
+<section id="gallery">
+  <div class="wrap deckbox">
+    <div style="text-align:center"><span class="kicker rv" data-t="gl.k"></span><h2 class="rv scramble" data-t="gl.h"></h2></div>
+    <div class="deck" id="deck"></div>
+    <div class="dots" id="dots"></div>
+    <div class="deckbtns"><button class="iconbtn" id="dPrev" aria-label="←" style="transform:scaleX(-1)"><svg><use href="#i-arrow"/></svg></button><button class="iconbtn" id="dNext" aria-label="→"><svg><use href="#i-arrow"/></svg></button></div>
+  </div>
+</section>
+
+<!-- ===== как начать ===== -->
+<section id="start">
+  <div class="wrap">
+    <span class="kicker rv" data-t="go.k"></span>
+    <h2 class="rv scramble" data-t="go.h"></h2>
+    <div class="start" style="margin-top:28px">
+      <div class="card rv">
+        <h3 style="margin:0 0 10px" data-t="go.need"></h3>
+        <label class="chk"><input type="checkbox"><span class="bx"><svg><use href="#i-check"/></svg></span><span data-t="go.c1"></span></label>
+        <label class="chk"><input type="checkbox"><span class="bx"><svg><use href="#i-check"/></svg></span><span data-t="go.c2"></span></label>
+        <label class="chk"><input type="checkbox"><span class="bx"><svg><use href="#i-check"/></svg></span><span data-t="go.c3"></span></label>
+        <div class="ready" id="ready" data-t="go.ready"></div>
+      </div>
+      <div class="card rv">
+        <ol class="prog" id="prog" style="margin:0">
+          <li data-n="1"><b data-t="go.s1"></b><span data-t="go.s1d"></span></li>
+          <li data-n="2"><b data-t="go.s2"></b><span data-t="go.s2d"></span></li>
+          <li data-n="3"><b data-t="go.s3"></b><span data-t="go.s3d"></span></li>
+        </ol>
+        <a class="btn btn-main mag" id="dl2" href="https://github.com/serviszbirka-droid/luxpower-app/releases/latest"><span class="lbl" style="display:inline-flex;gap:10px;align-items:center"><svg><use href="#i-dl"/></svg><span data-t="dl"></span></span><span class="spin"></span><span class="ok" style="display:inline-flex;gap:8px;align-items:center"><svg><use href="#i-check"/></svg><span data-t="dl.ok"></span></span></a>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ===== вопросы ===== -->
+<section id="faq">
+  <div class="wrap">
+    <span class="kicker rv" data-t="faq.k"></span>
+    <h2 class="rv scramble" data-t="faq.h"></h2>
+    <div class="faq" id="faqList" style="margin-top:28px"></div>
+  </div>
+</section>
+
+<!-- ===== разработчик ===== -->
+<section id="dev">
+  <div class="wrap">
+    <div class="card pass rv" id="pass">
+      <div class="main">
+        <span class="kicker" data-t="dev.k"></span>
+        <div class="who"><img src="site/icon-192.png" alt=""><div><b>serviszbirka-droid</b><span data-t="dev.role"></span></div></div>
+        <div class="contacts">
+          <div class="ct"><svg><use href="#i-gh"/></svg><a href="https://github.com/serviszbirka-droid" target="_blank" rel="noopener">github.com/serviszbirka-droid</a></div>
+          <div class="ct"><svg><use href="#i-mail"/></svg><a href="mailto:serviszbirka@gmail.com">serviszbirka@gmail.com</a><button class="copy" data-copy="serviszbirka@gmail.com" data-t-aria="copy"><svg class="n"><use href="#i-copy"/></svg><svg class="y"><use href="#i-check"/></svg></button></div>
+          <div class="ct"><svg><use href="#i-phone"/></svg><a href="tel:+380960019913">+380 96 001 99 13</a><button class="copy" data-copy="+380960019913" data-t-aria="copy"><svg class="n"><use href="#i-copy"/></svg><svg class="y"><use href="#i-check"/></svg></button></div>
+        </div>
+      </div>
+      <div class="stub">
+        <button class="heart" id="heart" data-t-aria="dev.like"><svg><use href="#i-heart"/></svg></button>
+        <div class="share" id="share">
+          <button class="heart" id="shareBtn" data-t-aria="dev.share" aria-expanded="false"><svg><use href="#i-share"/></svg></button>
+          <div class="pop" id="pop">
+            <button class="cplink"><svg><use href="#i-copy"/></svg><span data-t="dev.copylink"></span></button>
+            <a id="tgShare" target="_blank" rel="noopener"><svg><use href="#i-tg"/></svg>Telegram</a>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <div class="dock" id="dock">
+      <a href="https://github.com/serviszbirka-droid/luxpower-app/releases/latest"><svg><use href="#i-dl"/></svg><span data-t="dl"></span></a>
+      <a href="https://github.com/serviszbirka-droid" target="_blank" rel="noopener"><svg><use href="#i-gh"/></svg><span>GitHub</span></a>
+      <a href="mailto:serviszbirka@gmail.com"><svg><use href="#i-mail"/></svg><span>E-mail</span></a>
+      <a href="PRIVACY"><svg><use href="#i-shield"/></svg><span data-t="f.privacy"></span></a>
+      <a href="TERMS"><svg><use href="#i-file"/></svg><span data-t="f.terms"></span></a>
+      <a href="#hero"><svg><use href="#i-up"/></svg><span data-t="f.top"></span></a>
+    </div>
+    <p class="disc" data-t="f.disc"></p>
+    <div class="flinks"><a href="PRIVACY" data-t="f.privacy"></a><a href="TERMS" data-t="f.terms"></a><span>© 2026 serviszbirka-droid</span><span><span class="kbd">Ctrl K</span></span></div>
+  </div>
+</footer>
+
+<nav class="bbar" id="bbar" aria-label="sections">
+  <span class="pill"></span>
+  <a href="#hero" class="on"><svg><use href="#i-home"/></svg><span data-t="bb.home"></span></a>
+  <a href="#day"><svg><use href="#i-bolt"/></svg><span data-t="nav.live"></span></a>
+  <a href="#screens"><svg><use href="#i-screen"/></svg><span data-t="nav.screens"></span></a>
+  <a href="#calc"><svg><use href="#i-calc"/></svg><span data-t="nav.calc"></span></a>
+  <a href="#faq"><svg><use href="#i-q"/></svg><span data-t="nav.faq"></span></a>
+</nav>
+
+<div id="tip" role="tooltip"></div>
+<div id="cmdk" role="dialog" aria-modal="true"><div class="box"><input id="cmdIn" autocomplete="off" spellcheck="false"><ul id="cmdList"></ul></div></div>
+
+<script>
+"use strict";
+// ===================== тексты =====================
+const T = {
+uk: {
+  "nav.live":"Наживо","nav.screens":"Екрани","nav.calc":"Розрахунок","nav.faq":"Питання","bb.home":"Головна",
+  "cord":"Потягніть — змінити тему","cmd.open":"Швидкий пошук",
+  "hero.lead1":"Бачте","hero.lead2":"свого дому —","hero.marker":"з одного погляду.",
+  "hero.words":["мережу","акумулятор","сонце","витрати","запас енергії"],
+  "hero.see":"Подивитися екрани","hero.pull":"потягніть екран униз",
+  "dl":"Завантажити APK","dl.ok":"Завантаження почалося","dl.note":"Безкоштовно · файл APK з GitHub","dl.ver":"Версія {v} · {mb} МБ · Android 7.0+",
+  "chip.free":"Безкоштовно","chip.ads":"Без реклами","chip.demo":"Демо без входу",
+  "isl":["Мережа в нормі · 233 В","Сонце · 3170 Вт","Акумулятор 86% · заряджається","Запас ≈ 2 год 58 хв"],"isl.off":"Відключення мережі · запас ≈ {t}","isl.refresh":"Оновлено щойно",
+  "u.s":"с","u.days":"днів","u.uah":"грн","u.w":"Вт","u.kwh":"кВт·год","u.h":"год","u.min":"хв",
+  "st.refresh":"Дані оновлюються приблизно кожні 30 секунд, поки застосунок відкритий","st.screens":"Екранів: зараз, запас, сьогодні, вартість, показники, відключення, налаштування","st.journal":"Журнал відключень мережі за останній місяць","st.langs":"Мови: українська, російська, англійська","st.price":"Ціна. Застосунок безкоштовний і без реклами",
+  "about.k":"Що це",
+  "about.text":"Monitor for LuxPower — неофіційний застосунок для власників інверторів LuxPower з акумулятором. Він показує, *чи є мережа*, скільки споживає дім, скільки заряду в акумуляторі й *на скільки його вистачить*. Входите тим самим обліковим записом, що в застосунку виробника, — і застосунок *сам визначає* інвертор, акумулятор і сонячні панелі.",
+  "day.k":"Наживо","day.h":"Доба вашого дому за хвилину","day.sub":"Перетягніть повзунок: так застосунок показує сонце, мережу, навантаження й акумулятор у кожен момент дня. Дані на сайті — приклад.","day.time":"Час доби",
+  "m.sun":"Сонце","m.grid":"Мережа","m.load":"Навантаження","m.bat":"Акумулятор","m.chg":"Акумулятор · заряд","m.dis":"Акумулятор · розряд","m.soc":"заряд",
+  "out.k":"Відключення","out.h":"Світло зникло? Ви дізнаєтеся першим","out.sub":"Коли мережа зникає, застосунок перемикається на окремий екран: скільки часу вистачить акумулятора і скільки вже триває відключення. Усі відключення потрапляють у журнал.",
+  "out.hold":"Утримуйте","out.holdS":"щоб «вимкнути світло»","out.back":"Утримуйте ще раз","out.backS":"щоб повернути мережу",
+  "out.now":"Мережа зникла о {t}","out.nowS":"Триває · акумулятор живить дім","out.left":"Вистачить приблизно на {t}","out.leftS":"за поточного навантаження","out.j":"Відключення {d}","out.jS":"{a} – {b} · {len}",
+  "out.idle":"Журнал відключень","out.idleS":"Утримуйте кнопку, щоб побачити, як це виглядає",
+  "sc.k":"Екрани","sc.h":"Сім екранів — усе про енергію дому",
+  "tabs":[
+    ["Зараз","Мережа, сонце, навантаження й акумулятор на одному екрані — поверх живої 3D-сцени вашого дому. Унизу — запас автономної роботи та споживання за день."],
+    ["Запас","Скільки протримається дім від акумулятора за поточного навантаження. Враховується ваша межа розряду, ємність і стан батареї."],
+    ["Сьогодні","Графік дня: генерація, споживання, мережа й заряд акумулятора. Видно, коли дім живився від сонця, а коли від мережі."],
+    ["Вартість","Скільки коштує електроенергія за день і за місяць за вашим тарифом. Можна приховати суми зовсім, якщо вони не потрібні."],
+    ["Відключення","Окремий екран під час відключення: скільки вже триває, на скільки вистачить заряду, як витрачається енергія. Плюс журнал за місяць."],
+    ["Налаштування","Повні налаштування інвертора й акумулятора з підказками. Застосунок показує лише ті параметри, що є у вашої моделі."],
+    ["Зміна","Кожна зміна — з перевіркою меж і підтвердженням «було → стане». Після запису значення перечитується з інвертора."]
+  ],
+  "pv.k":"Сонячні панелі","pv.h":"Є панелі — бачите все. Немає — нічого зайвого","pv.sub":"Застосунок сам визначає, чи є у вас сонячні панелі. Без них сонячні показники зникають, щоб не заважати. Перемкніть і подивіться.","pv.sw":"У мене є сонячні панелі",
+  "pv.tags":["Генерація зараз","Напруга кожного рядка панелей","Генерація за день","Сонце на графіку дня","Панелі на даху 3D-будинку","Сонце у вартості"],"pv.none":"Сонячні показники приховано: на екранах лише мережа, навантаження й акумулятор.",
+  "calc.k":"Порахуйте","calc.h":"Два питання, які ставить кожен власник","calc.sub":"Те саме застосунок рахує автоматично з ваших реальних даних. Тут — спробуйте вручну.",
+  "bk.h":"На скільки вистачить акумулятора?","bk.hint":"Від повного заряду до вашої межі розряду","bk.cap":"Ємність","bk.cut":"Межа розряду, %","bk.load":"Навантаження",
+  "co.h":"Скільки коштує світло?","co.hint":"Тариф можна змінити в налаштуваннях застосунку","co.month":"Місяць","co.year":"Рік","co.use":"Споживання з мережі за місяць","co.price":"Тариф, грн за кВт·год",
+  "sf.k":"Безпечні налаштування","sf.h":"Змінювати інвертор — без страху","sf.sub":"Перед записом застосунок перевіряє межі й зв’язки між параметрами. Після запису — перечитує значення з інвертора. Терміни на кшталт {soc} і {eps} пояснені підказками.",
+  "sf.param":"Нижня межа розряду акумулятора","sf.slide":"Проведіть, щоб застосувати","sf.okL":"Застосовано",
+  "sf.steps":[["Перевірка меж","значення в допустимому діапазоні"],["Перехресна перевірка","не суперечить іншим налаштуванням"],["Запис на інвертор","через портал виробника"],["Перечитування","інвертор підтвердив: 25%"]],"sf.again":"Ще раз",
+  "term.soc":"SOC — рівень заряду акумулятора у відсотках.","term.eps":"EPS — резервний вихід інвертора, який живить дім під час відключення мережі.",
+  "gl.k":"Галерея","gl.h":"Гортайте екрани",
+  "go.k":"Як почати","go.h":"Три кроки до першого запуску","go.need":"Що потрібно",
+  "go.c1":"Інвертор LuxPower, підключений до інтернету","go.c2":"Обліковий запис на порталі LuxPower","go.c3":"Телефон з Android 7.0 або новіший","go.ready":"Усе є — можна встановлювати!",
+  "go.s1":"Завантажте APK","go.s1d":"Файл зі сторінки останньої версії на GitHub.","go.s2":"Дозвольте встановлення","go.s2d":"Android попросить дозволити встановлення з цього джерела.","go.s3":"Увійдіть або спробуйте демо","go.s3d":"Логін і пароль від порталу — або «Переглянути демо» без входу.",
+  "faq.k":"Питання","faq.h":"Часті питання",
+  "faq":[
+    ["Це офіційний застосунок LuxPower?","Ні. Це незалежний застосунок, не пов’язаний з виробником і не схвалений ним. Він працює з тими самими даними, що й портал LuxPower, через ваш обліковий запис."],
+    ["Що потрібно для входу?","Обліковий запис порталу LuxPower — той самий, що в застосунку виробника. Без нього можна відкрити демо-режим і подивитися всі екрани на вбудованих даних."],
+    ["Куди потрапляють мої дані?","Лише на портал виробника — напряму з телефона. Власних серверів у застосунку немає. Логін і пароль зберігаються на телефоні в зашифрованому вигляді."],
+    ["Як часто оновлюються дані?","Приблизно кожні 30 секунд, поки застосунок відкритий. Якщо ним довго не користуватися, оновлення сповільнюються, а у фоні зупиняються — щоб не перевантажувати портал."],
+    ["Які інвертори й акумулятори підтримуються?","Інвертори LuxPower, підключені до порталу. Застосунок сам визначає модель і показує лише ті налаштування, що є саме у вашої моделі. Тип і ємність акумулятора теж визначаються автоматично."],
+    ["Чи безпечно змінювати налаштування?","Кожна зміна перевіряється на допустимий діапазон і зв’язки з іншими параметрами, а перед записом показується «було → стане». Проте всі зміни ви робите на власну відповідальність."],
+    ["Скільки це коштує?","Нічого. Застосунок безкоштовний і без реклами."]
+  ],
+  "dev.k":"Розробник","dev.role":"Розробник застосунку · Україна","dev.like":"Подобається","dev.share":"Поділитися","dev.copylink":"Скопіювати посилання","copy":"Скопіювати",
+  "f.privacy":"Конфіденційність","f.terms":"Умови","f.top":"Нагору",
+  "f.disc":"Monitor for LuxPower — неофіційний застосунок, не пов’язаний із виробником інверторів і не схвалений ним. LuxPower — торговельна марка її власника. Усі дії із застосунком і налаштуваннями обладнання — на відповідальності користувача.",
+  "cmd.ph":"Куди перейти або що зробити…","cmd.dl":"Завантажити APK","cmd.theme":"Змінити тему","cmd.lang":"Мова: ","cmd.out":"Вимкнути / увімкнути світло",
+  "dfmt":"uk-UA"
+},
+ru: {
+  "nav.live":"Вживую","nav.screens":"Экраны","nav.calc":"Расчёт","nav.faq":"Вопросы","bb.home":"Главная",
+  "cord":"Потяните — сменить тему","cmd.open":"Быстрый поиск",
+  "hero.lead1":"Видите","hero.lead2":"своего дома —","hero.marker":"с одного взгляда.",
+  "hero.words":["сеть","аккумулятор","солнце","расходы","запас энергии"],
+  "hero.see":"Посмотреть экраны","hero.pull":"потяните экран вниз",
+  "dl":"Скачать APK","dl.ok":"Загрузка началась","dl.note":"Бесплатно · файл APK с GitHub","dl.ver":"Версия {v} · {mb} МБ · Android 7.0+",
+  "chip.free":"Бесплатно","chip.ads":"Без рекламы","chip.demo":"Демо без входа",
+  "isl":["Сеть в норме · 233 В","Солнце · 3170 Вт","Аккумулятор 86% · заряжается","Запас ≈ 2 ч 58 мин"],"isl.off":"Отключение сети · запас ≈ {t}","isl.refresh":"Обновлено только что",
+  "u.s":"с","u.days":"дней","u.uah":"грн","u.w":"Вт","u.kwh":"кВт·ч","u.h":"ч","u.min":"мин",
+  "st.refresh":"Данные обновляются примерно каждые 30 секунд, пока приложение открыто","st.screens":"Экранов: сейчас, запас, сегодня, стоимость, показатели, отключение, настройки","st.journal":"Журнал отключений сети за последний месяц","st.langs":"Языка: украинский, русский, английский","st.price":"Цена. Приложение бесплатное и без рекламы",
+  "about.k":"Что это",
+  "about.text":"Monitor for LuxPower — неофициальное приложение для владельцев инверторов LuxPower с аккумулятором. Оно показывает, *есть ли сеть*, сколько потребляет дом, сколько заряда в аккумуляторе и *на сколько его хватит*. Входите той же учётной записью, что в приложении производителя, — и приложение *само определяет* инвертор, аккумулятор и солнечные панели.",
+  "day.k":"Вживую","day.h":"Сутки вашего дома за минуту","day.sub":"Перетащите ползунок: так приложение показывает солнце, сеть, нагрузку и аккумулятор в каждый момент дня. Данные на сайте — пример.","day.time":"Время суток",
+  "m.sun":"Солнце","m.grid":"Сеть","m.load":"Нагрузка","m.bat":"Аккумулятор","m.chg":"Аккумулятор · заряд","m.dis":"Аккумулятор · разряд","m.soc":"заряд",
+  "out.k":"Отключение","out.h":"Свет пропал? Вы узнаете первым","out.sub":"Когда сеть пропадает, приложение переключается на отдельный экран: на сколько хватит аккумулятора и сколько уже длится отключение. Все отключения попадают в журнал.",
+  "out.hold":"Удерживайте","out.holdS":"чтобы «выключить свет»","out.back":"Удерживайте ещё раз","out.backS":"чтобы вернуть сеть",
+  "out.now":"Сеть пропала в {t}","out.nowS":"Продолжается · аккумулятор питает дом","out.left":"Хватит примерно на {t}","out.leftS":"при текущей нагрузке","out.j":"Отключение {d}","out.jS":"{a} – {b} · {len}",
+  "out.idle":"Журнал отключений","out.idleS":"Удерживайте кнопку, чтобы увидеть, как это выглядит",
+  "sc.k":"Экраны","sc.h":"Семь экранов — всё об энергии дома",
+  "tabs":[
+    ["Сейчас","Сеть, солнце, нагрузка и аккумулятор на одном экране — поверх живой 3D-сцены вашего дома. Внизу — запас автономной работы и потребление за день."],
+    ["Запас","Сколько продержится дом от аккумулятора при текущей нагрузке. Учитываются ваша граница разряда, ёмкость и состояние батареи."],
+    ["Сегодня","График дня: генерация, потребление, сеть и заряд аккумулятора. Видно, когда дом питался от солнца, а когда от сети."],
+    ["Стоимость","Сколько стоит электроэнергия за день и за месяц по вашему тарифу. Суммы можно скрыть совсем, если они не нужны."],
+    ["Отключение","Отдельный экран во время отключения: сколько уже длится, на сколько хватит заряда, как расходуется энергия. Плюс журнал за месяц."],
+    ["Настройки","Полные настройки инвертора и аккумулятора с подсказками. Приложение показывает только те параметры, что есть у вашей модели."],
+    ["Изменение","Каждое изменение — с проверкой границ и подтверждением «было → станет». После записи значение перечитывается с инвертора."]
+  ],
+  "pv.k":"Солнечные панели","pv.h":"Есть панели — видите всё. Нет — ничего лишнего","pv.sub":"Приложение само определяет, есть ли у вас солнечные панели. Без них солнечные показатели исчезают, чтобы не мешать. Переключите и посмотрите.","pv.sw":"У меня есть солнечные панели",
+  "pv.tags":["Генерация сейчас","Напряжение каждой строки панелей","Генерация за день","Солнце на графике дня","Панели на крыше 3D-дома","Солнце в стоимости"],"pv.none":"Солнечные показатели скрыты: на экранах только сеть, нагрузка и аккумулятор.",
+  "calc.k":"Посчитайте","calc.h":"Два вопроса, которые задаёт каждый владелец","calc.sub":"То же самое приложение считает автоматически по вашим реальным данным. Здесь — попробуйте вручную.",
+  "bk.h":"На сколько хватит аккумулятора?","bk.hint":"От полного заряда до вашей границы разряда","bk.cap":"Ёмкость","bk.cut":"Граница разряда, %","bk.load":"Нагрузка",
+  "co.h":"Сколько стоит свет?","co.hint":"Тариф можно изменить в настройках приложения","co.month":"Месяц","co.year":"Год","co.use":"Потребление из сети за месяц","co.price":"Тариф, грн за кВт·ч",
+  "sf.k":"Безопасные настройки","sf.h":"Менять инвертор — без страха","sf.sub":"Перед записью приложение проверяет границы и связи между параметрами. После записи — перечитывает значение с инвертора. Термины вроде {soc} и {eps} объяснены подсказками.",
+  "sf.param":"Нижняя граница разряда аккумулятора","sf.slide":"Проведите, чтобы применить","sf.okL":"Применено",
+  "sf.steps":[["Проверка границ","значение в допустимом диапазоне"],["Перекрёстная проверка","не противоречит другим настройкам"],["Запись на инвертор","через портал производителя"],["Перечитывание","инвертор подтвердил: 25%"]],"sf.again":"Ещё раз",
+  "term.soc":"SOC — уровень заряда аккумулятора в процентах.","term.eps":"EPS — резервный выход инвертора, который питает дом во время отключения сети.",
+  "gl.k":"Галерея","gl.h":"Листайте экраны",
+  "go.k":"Как начать","go.h":"Три шага до первого запуска","go.need":"Что нужно",
+  "go.c1":"Инвертор LuxPower, подключённый к интернету","go.c2":"Учётная запись на портале LuxPower","go.c3":"Телефон с Android 7.0 или новее","go.ready":"Всё есть — можно устанавливать!",
+  "go.s1":"Скачайте APK","go.s1d":"Файл со страницы последней версии на GitHub.","go.s2":"Разрешите установку","go.s2d":"Android попросит разрешить установку из этого источника.","go.s3":"Войдите или попробуйте демо","go.s3d":"Логин и пароль от портала — или «Посмотреть демо» без входа.",
+  "faq.k":"Вопросы","faq.h":"Частые вопросы",
+  "faq":[
+    ["Это официальное приложение LuxPower?","Нет. Это независимое приложение, не связанное с производителем и не одобренное им. Оно работает с теми же данными, что и портал LuxPower, через вашу учётную запись."],
+    ["Что нужно для входа?","Учётная запись портала LuxPower — та же, что в приложении производителя. Без неё можно открыть демо-режим и посмотреть все экраны на встроенных данных."],
+    ["Куда попадают мои данные?","Только на портал производителя — напрямую с телефона. Собственных серверов у приложения нет. Логин и пароль хранятся на телефоне в зашифрованном виде."],
+    ["Как часто обновляются данные?","Примерно каждые 30 секунд, пока приложение открыто. Если им долго не пользоваться, обновления замедляются, а в фоне останавливаются — чтобы не перегружать портал."],
+    ["Какие инверторы и аккумуляторы поддерживаются?","Инверторы LuxPower, подключённые к порталу. Приложение само определяет модель и показывает только те настройки, что есть именно у вашей модели. Тип и ёмкость аккумулятора тоже определяются автоматически."],
+    ["Безопасно ли менять настройки?","Каждое изменение проверяется на допустимый диапазон и связи с другими параметрами, а перед записью показывается «было → станет». Однако все изменения вы делаете на свою ответственность."],
+    ["Сколько это стоит?","Ничего. Приложение бесплатное и без рекламы."]
+  ],
+  "dev.k":"Разработчик","dev.role":"Разработчик приложения · Украина","dev.like":"Нравится","dev.share":"Поделиться","dev.copylink":"Скопировать ссылку","copy":"Скопировать",
+  "f.privacy":"Конфиденциальность","f.terms":"Условия","f.top":"Наверх",
+  "f.disc":"Monitor for LuxPower — неофициальное приложение, не связанное с производителем инверторов и не одобренное им. LuxPower — торговая марка её владельца. Все действия с приложением и настройками оборудования — на ответственности пользователя.",
+  "cmd.ph":"Куда перейти или что сделать…","cmd.dl":"Скачать APK","cmd.theme":"Сменить тему","cmd.lang":"Язык: ","cmd.out":"Выключить / включить свет",
+  "dfmt":"ru-RU"
+},
+en: {
+  "nav.live":"Live","nav.screens":"Screens","nav.calc":"Calculate","nav.faq":"FAQ","bb.home":"Home",
+  "cord":"Pull to switch theme","cmd.open":"Quick search",
+  "hero.lead1":"See your home’s","hero.lead2":"","hero.marker":"at a glance.",
+  "hero.words":["grid","battery","solar","costs","backup time"],
+  "hero.see":"See the screens","hero.pull":"pull the screen down",
+  "dl":"Download APK","dl.ok":"Download started","dl.note":"Free · APK file from GitHub","dl.ver":"Version {v} · {mb} MB · Android 7.0+",
+  "chip.free":"Free","chip.ads":"No ads","chip.demo":"Demo, no sign-in",
+  "isl":["Grid OK · 233 V","Solar · 3170 W","Battery 86% · charging","Backup ≈ 2 h 58 min"],"isl.off":"Grid outage · backup ≈ {t}","isl.refresh":"Updated just now",
+  "u.s":"s","u.days":"days","u.uah":"UAH","u.w":"W","u.kwh":"kWh","u.h":"h","u.min":"min",
+  "st.refresh":"Data refreshes about every 30 seconds while the app is open","st.screens":"Screens: now, backup, today, cost, metrics, outages, settings","st.journal":"Log of grid outages for the last month","st.langs":"Languages: Ukrainian, Russian, English","st.price":"Price. The app is free, with no ads",
+  "about.k":"What it is",
+  "about.text":"Monitor for LuxPower is an unofficial app for owners of LuxPower inverters with a battery. It shows *whether the grid is up*, how much your home uses, how charged the battery is and *how long it will last*. Sign in with the same account as the manufacturer’s app, and the app *detects* your inverter, battery and solar panels by itself.",
+  "day.k":"Live","day.h":"A day of your home in a minute","day.sub":"Drag the slider: this is how the app shows solar, grid, load and battery at every moment of the day. The data on this site is a sample.","day.time":"Time of day",
+  "m.sun":"Solar","m.grid":"Grid","m.load":"Load","m.bat":"Battery","m.chg":"Battery · charging","m.dis":"Battery · discharging","m.soc":"charge",
+  "out.k":"Outages","out.h":"Power gone? You’ll know first","out.sub":"When the grid goes down, the app switches to a dedicated screen: how long the battery will last and how long the outage has been going on. Every outage goes into a log.",
+  "out.hold":"Hold","out.holdS":"to “cut the power”","out.back":"Hold again","out.backS":"to bring the grid back",
+  "out.now":"Grid went down at {t}","out.nowS":"Ongoing · the battery powers the home","out.left":"Enough for about {t}","out.leftS":"at the current load","out.j":"Outage {d}","out.jS":"{a} – {b} · {len}",
+  "out.idle":"Outage log","out.idleS":"Hold the button to see what it looks like",
+  "sc.k":"Screens","sc.h":"Seven screens — everything about your home’s energy",
+  "tabs":[
+    ["Now","Grid, solar, load and battery on one screen, over a live 3D scene of your home. Below: backup time and today’s usage."],
+    ["Backup","How long the home will run on the battery at the current load. Takes into account your discharge limit, capacity and battery health."],
+    ["Today","The day’s chart: generation, usage, grid and battery charge. See when the home ran on solar and when on the grid."],
+    ["Cost","What electricity costs for the day and the month at your tariff. Amounts can be hidden entirely if you don’t need them."],
+    ["Outage","A dedicated screen during an outage: how long it has lasted, how long the charge will last, how energy is used. Plus a one-month log."],
+    ["Settings","Full inverter and battery settings with hints. The app shows only the parameters your model actually has."],
+    ["Change","Every change is range-checked and confirmed as “was → will be”. After writing, the value is read back from the inverter."]
+  ],
+  "pv.k":"Solar panels","pv.h":"Panels? See everything. None? Nothing extra","pv.sub":"The app detects whether you have solar panels. Without them, solar figures disappear so they don’t get in the way. Flip the switch and see.","pv.sw":"I have solar panels",
+  "pv.tags":["Generation now","Voltage of each panel string","Generation today","Solar on the day chart","Panels on the 3D house roof","Solar in the cost"],"pv.none":"Solar figures are hidden: screens show only grid, load and battery.",
+  "calc.k":"Calculate","calc.h":"Two questions every owner asks","calc.sub":"The app works these out automatically from your real data. Here, try it by hand.",
+  "bk.h":"How long will the battery last?","bk.hint":"From full charge down to your discharge limit","bk.cap":"Capacity","bk.cut":"Discharge limit, %","bk.load":"Load",
+  "co.h":"What does power cost?","co.hint":"You can change the tariff in the app settings","co.month":"Month","co.year":"Year","co.use":"Grid usage per month","co.price":"Tariff, UAH per kWh",
+  "sf.k":"Safe settings","sf.h":"Change inverter settings without fear","sf.sub":"Before writing, the app checks limits and how parameters relate to each other. After writing, it reads the value back from the inverter. Terms like {soc} and {eps} come with hints.",
+  "sf.param":"Battery discharge lower limit","sf.slide":"Slide to apply","sf.okL":"Applied",
+  "sf.steps":[["Range check","the value is within the allowed range"],["Cross-check","doesn’t conflict with other settings"],["Writing to the inverter","via the manufacturer’s portal"],["Read back","the inverter confirmed: 25%"]],"sf.again":"Again",
+  "term.soc":"SOC — battery state of charge, in percent.","term.eps":"EPS — the inverter’s backup output that powers the home during a grid outage.",
+  "gl.k":"Gallery","gl.h":"Swipe through the screens",
+  "go.k":"Get started","go.h":"Three steps to the first launch","go.need":"What you need",
+  "go.c1":"A LuxPower inverter connected to the internet","go.c2":"An account on the LuxPower portal","go.c3":"A phone with Android 7.0 or newer","go.ready":"All set — ready to install!",
+  "go.s1":"Download the APK","go.s1d":"The file from the latest release page on GitHub.","go.s2":"Allow installation","go.s2d":"Android will ask you to allow installs from this source.","go.s3":"Sign in or try the demo","go.s3d":"Your portal login and password — or “Try the demo” with no sign-in.",
+  "faq.k":"FAQ","faq.h":"Frequently asked questions",
+  "faq":[
+    ["Is this the official LuxPower app?","No. It is an independent app, not affiliated with or endorsed by the manufacturer. It works with the same data as the LuxPower portal, through your account."],
+    ["What do I need to sign in?","A LuxPower portal account — the same one as in the manufacturer’s app. Without one, you can open the demo mode and see every screen on built-in data."],
+    ["Where does my data go?","Only to the manufacturer’s portal, directly from your phone. The app has no servers of its own. Your login and password are stored encrypted on the phone."],
+    ["How often is data refreshed?","About every 30 seconds while the app is open. If you don’t use it for a while, refreshes slow down, and they stop in the background — so the portal isn’t overloaded."],
+    ["Which inverters and batteries are supported?","LuxPower inverters connected to the portal. The app detects the model and shows only the settings your model has. Battery type and capacity are detected automatically too."],
+    ["Is it safe to change settings?","Every change is checked against the allowed range and related parameters, and you see “was → will be” before writing. Still, you make all changes at your own risk."],
+    ["How much does it cost?","Nothing. The app is free, with no ads."]
+  ],
+  "dev.k":"Developer","dev.role":"App developer · Ukraine","dev.like":"Like","dev.share":"Share","dev.copylink":"Copy link","copy":"Copy",
+  "f.privacy":"Privacy","f.terms":"Terms","f.top":"Top",
+  "f.disc":"Monitor for LuxPower is an unofficial app, not affiliated with or endorsed by the inverter manufacturer. LuxPower is a trademark of its owner. You use the app and change equipment settings at your own risk.",
+  "cmd.ph":"Where to go or what to do…","cmd.dl":"Download APK","cmd.theme":"Switch theme","cmd.lang":"Language: ","cmd.out":"Cut / restore the power",
+  "dfmt":"en-GB"
+}};
+
+// ===================== общее =====================
+const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const RM = matchMedia("(prefers-reduced-motion: reduce)").matches;
+const FINE = matchMedia("(pointer: fine)").matches;
+const store = { get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }, set(k, v) { try { localStorage.setItem(k, v); } catch (e) {} } };
+let L = "uk";
+const t = (k, vars) => { let s = T[L][k] ?? T.uk[k] ?? k; if (vars && typeof s === "string") for (const v in vars) s = s.replaceAll("{" + v + "}", vars[v]); return s; };
+const nf = (n, d = 0) => new Intl.NumberFormat(t("dfmt"), { minimumFractionDigits: d, maximumFractionDigits: d }).format(n);
+const pad = (n) => String(n).padStart(2, "0");
+const dur = (min) => { min = Math.max(0, Math.round(min)); const h = Math.floor(min / 60), m = min % 60; return h ? `${h} ${t("u.h")} ${m} ${t("u.min")}` : `${m} ${t("u.min")}`; };
+const shot = (name) => `site/${L}/${name}.webp`;
+const SHOTS = ["1-now", "3-backup", "2-today", "5-cost", "4-outage", "6-inverter-settings", "7-edit-setting"];
+const langHooks = [];
+
+// ===================== язык =====================
+function applyLang(l, first) {
+  L = l; store.set("lang", l);
+  document.documentElement.lang = l;
+  $$("[data-t]").forEach((el) => { const v = t(el.dataset.t); if (typeof v === "string") el.textContent = v; });
+  $$("[data-t-aria]").forEach((el) => el.setAttribute("aria-label", t(el.dataset.tAria)));
+  $$("[data-shot]").forEach((img) => img.src = shot(img.dataset.shot));
+  $$("#lang button").forEach((b) => b.setAttribute("aria-pressed", b.dataset.l === l));
+  movePill($("#lang"), $(`#lang button[data-l="${l}"]`));
+  $("meta[name=description]").content = t("about.text").replace(/\*/g, "").slice(0, 160);
+  langHooks.forEach((f) => f(first));
+}
+function movePill(box, btn) {
+  const p = $(".pill", box); if (!btn || !p) return;
+  p.style.width = btn.offsetWidth + "px"; p.style.transform = `translateX(${btn.offsetLeft}px)`;
+  if (p.style.top === "" && box.classList.contains("tabs")) { p.style.top = btn.offsetTop + "px"; p.style.height = btn.offsetHeight + "px"; }
+}
+$$("#lang button").forEach((b) => b.onclick = () => applyLang(b.dataset.l));
+
+// ===================== тема: шнурок =====================
+function setTheme(th) { document.documentElement.dataset.theme = th; store.set("theme", th); $("meta[name=theme-color]").content = th === "light" ? "#f3f5fa" : "#0b1020"; }
+(() => {
+  const cord = $("#cord"), str = $(".string", cord), knob = $(".knob", cord);
+  let y0 = null, dy = 0;
+  const draw = () => { str.style.height = 44 + dy + "px"; knob.style.transform = `translateY(${dy}px)`; };
+  const release = () => {
+    if (y0 === null) return; y0 = null;
+    if (dy > 26) setTheme(document.documentElement.dataset.theme === "light" ? "dark" : "light");
+    const from = dy, t0 = performance.now();
+    const spring = (now) => { const k = (now - t0) / 600; dy = k >= 1 ? 0 : from * Math.cos(k * 9) * Math.exp(-k * 5); draw(); if (k < 1) requestAnimationFrame(spring); };
+    requestAnimationFrame(spring);
+  };
+  cord.addEventListener("pointerdown", (e) => { y0 = e.clientY; cord.setPointerCapture(e.pointerId); });
+  cord.addEventListener("pointermove", (e) => { if (y0 === null) return; dy = Math.max(0, Math.min(46, (e.clientY - y0) * .7)); draw(); });
+  cord.addEventListener("pointerup", release); cord.addEventListener("pointercancel", release);
+  cord.addEventListener("click", () => { if (dy === 0 && y0 === null) { dy = 30; y0 = 0; release(); } });
+  cord.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); dy = 30; y0 = 0; release(); } });
+})();
+
+// ===================== прокрутка: прогресс, появление =====================
+const io = new IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting) { e.target.classList.add("in"); e.target.dispatchEvent(new Event("reveal")); io.unobserve(e.target); } }), { threshold: .18 });
+$$(".rv, .stage, .scramble, .stat").forEach((el) => io.observe(el));
+
+// ===================== эффект «перебор букв» =====================
+const GLYPHS = "ABCDEFGHJKLMNPRSTUVWXYZАБВГДЕЖЗИКЛМНПРСТУФХЦШЯ0123456789#%&*+=";
+function scramble(el, text, ms = 900) {
+  if (RM) { el.textContent = text; return; }
+  const t0 = performance.now(); el._scr = t0;
+  const step = (now) => {
+    if (el._scr !== t0) return;
+    const k = Math.min(1, (now - t0) / ms), n = Math.floor(text.length * k);
+    el.textContent = text.slice(0, n) + [...text.slice(n)].map((c) => c === " " ? " " : GLYPHS[Math.random() * GLYPHS.length | 0]).join("");
+    if (k < 1) requestAnimationFrame(step); else el.textContent = text;
+  };
+  requestAnimationFrame(step);
+}
+$$(".scramble").forEach((el) => el.addEventListener("reveal", () => scramble(el, t(el.dataset.t))));
+setTimeout(() => scramble($("#scrTitle"), "Monitor", 1100), 150);
+// волна толщины шрифта
+(() => {
+  const w = $("#waveTitle"); w.innerHTML = [..."for LuxPower"].map((c, i) => `<span style="animation-delay:${i * 60}ms">${c === " " ? "&nbsp;" : c}</span>`).join("");
+  const go = () => { w.classList.remove("go"); void w.offsetWidth; w.classList.add("go"); };
+  if (!RM) { setTimeout(go, 900); w.addEventListener("pointerenter", go); }
+})();
+
+// ===================== вращающиеся слова =====================
+(() => {
+  const box = $("#wroll"), ul = $(".wl", box); let i = 0, timer;
+  const size = () => { const li = ul.children[i]; if (li) box.style.width = li.scrollWidth + "px"; ul.style.transform = `translateY(${-i * 1.4}em)`; };
+  langHooks.push(() => { ul.innerHTML = t("hero.words").map((w) => `<span>${w}</span>`).join(""); i = 0; requestAnimationFrame(size); });
+  if (!RM) timer = setInterval(() => { i = (i + 1) % ul.children.length; size(); }, 2200);
+  addEventListener("resize", size);
+  document.fonts && document.fonts.ready.then(size);
+})();
+
+// ===================== «остров» вверху =====================
+const island = (() => {
+  const el = $("#island"), txt = $("#islandTxt"); let i = 0, override = null;
+  const show = (s) => {
+    el.classList.add("swap");
+    setTimeout(() => {
+      txt.textContent = s;
+      const m = document.createElement("span"); m.style.cssText = "position:absolute;visibility:hidden;white-space:nowrap;font:700 15px Manrope,system-ui"; m.textContent = s; document.body.appendChild(m);
+      el.style.width = (m.offsetWidth + 56) + "px"; m.remove();
+      el.classList.remove("swap");
+    }, 220);
+  };
+  const tick = () => show(override ? override() : t("isl")[i = (i + 1) % t("isl").length]);
+  langHooks.push(() => show(override ? override() : t("isl")[i]));
+  if (!RM) setInterval(() => { if (!override) tick(); }, 3200);
+  return { set(fn) { override = fn; show(fn ? fn() : t("isl")[i]); }, flash(s) { show(s); } };
+})();
+
+// ===================== магнитные кнопки + загрузка→успех =====================
+$$(".mag").forEach((b) => {
+  if (!FINE || RM) return;
+  b.addEventListener("pointermove", (e) => { const r = b.getBoundingClientRect(); b.style.transform = `translate(${(e.clientX - r.left - r.width / 2) * .25}px,${(e.clientY - r.top - r.height / 2) * .35}px)`; });
+  b.addEventListener("pointerleave", () => b.style.transform = "");
+});
+$$("#dl, #dl2").forEach((b) => b.addEventListener("click", () => {
+  if (b.classList.contains("loading")) return;
+  b.style.width = b.offsetWidth + "px"; b.classList.add("loading");
+  setTimeout(() => { b.classList.remove("loading"); b.classList.add("done"); }, 900);
+  setTimeout(() => { b.classList.remove("done"); b.style.width = ""; }, 3200);
+}));
+// последняя версия с GitHub: прямая ссылка на файл
+let REL = null;
+fetch("https://api.github.com/repos/serviszbirka-droid/luxpower-app/releases/latest").then((r) => r.ok ? r.json() : null).then((j) => {
+  const a = j && (j.assets || []).find((x) => /\.apk$/i.test(x.name)); if (!a) return;
+  REL = { url: a.browser_download_url, v: j.tag_name.replace(/^v/, ""), mb: a.size / 1048576 };
+  $$("#dl, #dl2, #dock a:first-child").forEach((x) => x.href = REL.url);
+  showVer();
+}).catch(() => {});
+function showVer() { if (REL) $("#ver").textContent = t("dl.ver", { v: REL.v, mb: nf(REL.mb, 1) }); }
+langHooks.push(showVer);
+
+// ===================== телефон: наклон, блик, «потяните вниз» =====================
+(() => {
+  const ph = $("#phone"), scr = $("#phoneScr"), img = $("#heroShot"), ptr = $("#ptr");
+  if (FINE && !RM) {
+    const st = $("#stage");
+    st.addEventListener("pointermove", (e) => {
+      if (pull.on) return;
+      const r = st.getBoundingClientRect(), x = (e.clientX - r.left) / r.width - .5, y = (e.clientY - r.top) / r.height - .5;
+      ph.style.transform = `rotateY(${x * 18}deg) rotateX(${-y * 14}deg)`;
+      ph.style.setProperty("--gx", (x + .5) * 100 + "%"); ph.style.setProperty("--gy", (y + .5) * 100 + "%");
+    });
+    st.addEventListener("pointerleave", () => ph.style.transform = "");
+  }
+  const pull = { on: false, y: 0, d: 0 };
+  const refresh = () => {
+    ptr.style.opacity = 1; ptr.style.transform = "translateY(10px)"; ptr.classList.add("spin");
+    setTimeout(() => { ptr.classList.remove("spin"); ptr.style.opacity = 0; ptr.style.transform = ""; img.style.transform = ""; ph.classList.remove("flash"); void ph.offsetWidth; ph.classList.add("flash"); island.flash(t("isl.refresh")); }, 900);
+  };
+  scr.addEventListener("pointerdown", (e) => { if (e.pointerType === "touch") return; pull.on = true; pull.y = e.clientY; pull.d = 0; scr.setPointerCapture(e.pointerId); ph.style.transform = ""; });
+  scr.addEventListener("pointermove", (e) => { if (!pull.on) return; pull.d = Math.max(0, e.clientY - pull.y); const d = Math.min(90, pull.d * .5); img.style.transform = `translateY(${d}px)`; ptr.style.opacity = Math.min(1, d / 50); ptr.style.transform = `translateY(${d - 30}px) rotate(${d * 5}deg)`; });
+  const up = () => { if (!pull.on) return; pull.on = false; if (pull.d > 80) refresh(); else { img.style.transform = ""; ptr.style.opacity = 0; ptr.style.transform = ""; } };
+  scr.addEventListener("pointerup", up); scr.addEventListener("pointercancel", up);
+  scr.addEventListener("click", (e) => { if (e.pointerType === "touch" || e.detail === 0) refresh(); });
+})();
+
+// ===================== счётчики =====================
+$$(".stat").forEach((s) => s.addEventListener("reveal", () => {
+  const n = $(".n", s), to = +n.dataset.count, t0 = performance.now();
+  if (RM || !to) { n.textContent = to; return; }
+  const step = (now) => { const k = Math.min(1, (now - t0) / 1400), e = 1 - Math.pow(1 - k, 4); n.textContent = Math.round(to * e); if (k < 1) requestAnimationFrame(step); };
+  requestAnimationFrame(step);
+}));
+
+// ===================== читай вслед =====================
+(() => {
+  const p = $("#along");
+  langHooks.push(() => {
+    let hl = false;
+    p.innerHTML = t("about.text").split(/(\*)/).map((part) => { if (part === "*") { hl = !hl; return ""; } return part.split(/\s+/).filter(Boolean).map((w) => `<span${hl ? ' class="hl"' : ""}>${w}</span>`).join(" "); }).join(" ");
+    upd();
+  });
+  const upd = () => {
+    const r = p.getBoundingClientRect(), k = Math.min(1, Math.max(0, (innerHeight * .85 - r.top) / (r.height + innerHeight * .35)));
+    const ws = p.children, n = RM ? ws.length : Math.round(ws.length * k);
+    for (let i = 0; i < ws.length; i++) ws[i].classList.toggle("on", i < n);
+  };
+  addEventListener("scroll", upd, { passive: true });
+})();
+
+// ===================== сутки: модель и график =====================
+const DAY = (() => {
+  const noise = (s) => { const x = Math.sin(s * 12.9898) * 43758.5453; return x - Math.floor(x); };
+  const pts = []; let soc = 64; const WH = 10240;
+  for (let m = 0; m < 1440; m += 5) {
+    const h = m / 60, wob = noise(77 + m) - .5;
+    let load = 330 + wob * 80 + 900 * Math.exp(-((h - 7.6) ** 2) / .6) + 1500 * Math.exp(-((h - 19.4) ** 2) / 1.6) + 500 * Math.exp(-((h - 13.2) ** 2) / .8);
+    if (noise(13 + Math.floor(m / 30)) > .94) load += 1600;
+    load = Math.round(load);
+    const pv = h > 7.3 && h < 16.7 ? Math.round(Math.max(0, Math.sin(((h - 7.3) / 9.4) * Math.PI)) * 3300 * (.92 + wob * .15)) : 0;
+    let bat = 0, grid = 0; const net = pv - load;
+    if (net > 0) bat = soc < 100 ? -Math.min(net, 3000) : 0;
+    else if (h >= 17 && h < 23 && soc > 30) { bat = Math.min(-net, 3000); grid = -net - bat; }
+    else { grid = -net; if (h < 6 && soc < 60) { bat = -1500; grid += 1500; } }
+    soc = Math.max(5, Math.min(100, soc - (bat * 5 / 60) / WH * 100));
+    pts.push({ m, load, pv, bat: Math.round(bat), grid: Math.round(Math.max(0, grid)), soc: Math.round(soc) });
+  }
+  return pts;
+})();
+(() => {
+  const svg = $("#chart"), W = 640, H = 260, PL = 40, PR = 8, PT = 10, PB = 26, MAX = 4000;
+  const x = (i) => PL + (W - PL - PR) * i / 287, y = (v) => PT + (H - PT - PB) * (1 - Math.min(v, MAX) / MAX);
+  const line = (k) => DAY.map((p, i) => `${i ? "L" : "M"}${x(i).toFixed(1)},${y(p[k]).toFixed(1)}`).join("");
+  let g = '<g class="grid">';
+  for (let v = 0; v <= MAX; v += 1000) g += `<line x1="${PL}" x2="${W - PR}" y1="${y(v)}" y2="${y(v)}"/><text x="${PL - 8}" y="${y(v) + 4}" text-anchor="end">${v / 1000}k</text>`;
+  g += "</g><g class=\"ax\">";
+  for (let h = 0; h <= 24; h += 6) g += `<text x="${x(Math.min(287, h * 12))}" y="${H - 6}" text-anchor="middle">${pad(h)}:00</text>`;
+  g += "</g>";
+  svg.innerHTML = g +
+    `<path d="${line("pv")}L${x(287)},${y(0)}L${x(0)},${y(0)}Z" fill="var(--yellow)" opacity=".18"/>` +
+    `<path d="${line("pv")}" fill="none" stroke="var(--yellow)" stroke-width="2"/>` +
+    `<path d="${line("grid")}" fill="none" stroke="var(--blue)" stroke-width="2" opacity=".85"/>` +
+    `<path d="${line("load")}" fill="none" stroke="var(--orange)" stroke-width="2"/>` +
+    `<line id="cross" y1="${PT}" y2="${H - PB}" stroke="var(--ink2)" stroke-width="1" stroke-dasharray="3 3"/>` +
+    `<circle id="cPv" r="5" fill="var(--yellow)" stroke="var(--bg2)" stroke-width="2"/><circle id="cLoad" r="5" fill="var(--orange)" stroke="var(--bg2)" stroke-width="2"/>`;
+  const inp = $("#scrubIn"), sc = $("#scrub");
+  const set = (i) => {
+    const p = DAY[i];
+    $("#cross").setAttribute("x1", x(i)); $("#cross").setAttribute("x2", x(i));
+    $("#cPv").setAttribute("cx", x(i)); $("#cPv").setAttribute("cy", y(p.pv)); $("#cLoad").setAttribute("cx", x(i)); $("#cLoad").setAttribute("cy", y(p.load));
+    $("#vPv").textContent = nf(p.pv); $("#vGrid").textContent = nf(p.grid); $("#vLoad").textContent = nf(p.load); $("#vBat").textContent = nf(Math.abs(p.bat));
+    $("#batL").textContent = p.bat < 0 ? t("m.chg") : p.bat > 0 ? t("m.dis") : t("m.bat");
+    $("#socV").textContent = p.soc; $("#socArc").style.strokeDashoffset = 326.7 * (1 - p.soc / 100);
+    const tm = `${pad(Math.floor(p.m / 60))}:${pad(p.m % 60)}`; $("#scrubT").textContent = tm;
+    sc.style.setProperty("--p", (i / 287 * 100) + "%"); inp.value = i; cur = i;
+  };
+  let cur = 0, auto = !RM, raf;
+  langHooks.push(() => { $("#socL").textContent = t("m.soc"); set(cur); });
+  inp.addEventListener("input", () => { auto = false; set(+inp.value); });
+  const play = () => { if (!auto) return; set((cur + 1) % 288); raf = setTimeout(play, 45); };
+  $("#day").addEventListener("reveal", () => {}); io.observe($("#day"));
+  new IntersectionObserver((es) => es.forEach((e) => { clearTimeout(raf); if (e.isIntersecting && auto) play(); }), { threshold: .3 }).observe($(".day"));
+  set(96);
+})();
+
+// ===================== отключение: удержание, фонарик, журнал =====================
+(() => {
+  const btn = $("#hold"), stack = $("#stack"); let k = 0, holding = false, raf, since = null;
+  const fmtD = (d) => d.toLocaleDateString(t("dfmt"), { day: "numeric", month: "long" });
+  const note = (c, icon, b, s) => `<div class="note" style="--c:var(${c})"><div class="ic"><svg><use href="#${icon}"/></svg></div><div><b>${b}</b><span>${s}</span></div></div>`;
+  const journal = () => {
+    const now = new Date(), d3 = new Date(now - 3 * 864e5), d9 = new Date(now - 9 * 864e5);
+    return note("--ink3", "i-off", t("out.j", { d: fmtD(d3) }), t("out.jS", { a: "19:10", b: "20:25", len: dur(75) })) +
+      note("--ink3", "i-off", t("out.j", { d: fmtD(d9) }), t("out.jS", { a: "13:40", b: "15:35", len: dur(115) }));
+  };
+  const leftStr = () => dur(340 - (since ? (Date.now() - since) / 60000 : 0));
+  const render = () => {
+    const on = document.body.classList.contains("blackout");
+    stack.innerHTML = on
+      ? note("--red", "i-off", t("out.now", { t: new Date(since).toTimeString().slice(0, 5) }), t("out.nowS")) + note("--green", "i-bat", t("out.left", { t: leftStr() }), t("out.leftS")) + journal()
+      : note("--blue", "i-q", t("out.idle"), t("out.idleS")) + journal();
+    $$(".note", stack).forEach((n, i) => setTimeout(() => n.classList.add("in"), RM ? 0 : 120 * i + 60));
+    $("#holdT").textContent = t(on ? "out.back" : "out.hold"); $("small", btn).textContent = t(on ? "out.backS" : "out.holdS");
+    btn.style.setProperty("--hc", on ? "var(--green)" : "var(--red)");
+  };
+  const toggle = () => {
+    const on = !document.body.classList.contains("blackout");
+    document.body.classList.toggle("blackout", on); since = on ? Date.now() : null;
+    $("#heroShot").src = shot(on ? "4-outage" : "1-now"); $("#heroShot").dataset.shot = on ? "4-outage" : "1-now";
+    island.set(on ? () => t("isl.off", { t: leftStr() }) : null);
+    if (navigator.vibrate && navigator.userActivation && navigator.userActivation.hasBeenActive) navigator.vibrate(on ? [60, 40, 60] : 40);
+    render();
+  };
+  const start = (e) => { e.preventDefault(); holding = true; const t0 = performance.now() - k * 1100; const step = (now) => { if (!holding) return; k = Math.min(1, (now - t0) / 1100); btn.style.setProperty("--h", k); if (k >= 1) { holding = false; k = 0; btn.style.setProperty("--h", 0); toggle(); } else raf = requestAnimationFrame(step); }; raf = requestAnimationFrame(step); };
+  const stop = () => { holding = false; cancelAnimationFrame(raf); const back = () => { if (holding) return; k = Math.max(0, k - .06); btn.style.setProperty("--h", k); if (k > 0) requestAnimationFrame(back); }; back(); };
+  btn.addEventListener("pointerdown", start); ["pointerup", "pointerleave", "pointercancel"].forEach((ev) => btn.addEventListener(ev, stop));
+  btn.addEventListener("keydown", (e) => { if ((e.key === "Enter" || e.key === " ") && !e.repeat) start(e); });
+  btn.addEventListener("keyup", stop);
+  btn.addEventListener("contextmenu", (e) => e.preventDefault());
+  addEventListener("pointermove", (e) => { if (document.body.classList.contains("blackout")) { const l = $("#lights"); l.style.setProperty("--mx", e.clientX + "px"); l.style.setProperty("--my", e.clientY + "px"); } }, { passive: true });
+  langHooks.push(render);
+  window.toggleOutage = toggle;
+})();
+
+// ===================== вкладки экранов: перелистывание, лупа, печать =====================
+(() => {
+  const tabs = $("#tabs"), page = $("#flipPage"), img = $("#flipImg"), lens = $("#lens"), flip = $("#flip"), H = $("#tabH"), P = $("#tabP");
+  let cur = 0, typer;
+  const type = (s) => { clearInterval(typer); if (RM) { P.textContent = s; return; } let i = 0; P.textContent = ""; typer = setInterval(() => { P.textContent = s.slice(0, i += 2); if (i >= s.length) clearInterval(typer); }, 16); };
+  const select = (i, anim = true) => {
+    cur = i; const [h, d] = t("tabs")[i];
+    $$("button", tabs).forEach((b, j) => b.setAttribute("aria-selected", i === j));
+    placePill();
+    H.textContent = h; type(d);
+    const src = shot(SHOTS[i]);
+    if (!anim || RM) { img.src = src; lens.style.backgroundImage = `url(${src})`; return; }
+    page.classList.add("turn");
+    setTimeout(() => { img.src = src; lens.style.backgroundImage = `url(${src})`; page.classList.remove("turn"); }, 450);
+  };
+  const placePill = () => { const b = $$("button", tabs)[cur], p = $(".pill", tabs); if (!b) return; p.style.left = b.offsetLeft + "px"; p.style.top = b.offsetTop + "px"; p.style.width = b.offsetWidth + "px"; p.style.height = b.offsetHeight + "px"; };
+  langHooks.push(() => {
+    $$("button", tabs).forEach((b) => b.remove());
+    t("tabs").forEach(([h], i) => { const b = document.createElement("button"); b.setAttribute("role", "tab"); b.textContent = h; b.onclick = () => select(i); tabs.appendChild(b); });
+    select(cur, false);
+  });
+  addEventListener("resize", placePill);
+  tabs.addEventListener("keydown", (e) => { if (e.key === "ArrowRight" || e.key === "ArrowLeft") { const n = (cur + (e.key === "ArrowRight" ? 1 : 6)) % 7; select(n); $$("button", tabs)[n].focus(); } });
+  flip.addEventListener("pointermove", (e) => {
+    if (e.pointerType === "touch") return;
+    const r = flip.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top, Z = 2.4;
+    lens.style.left = x - 75 + "px"; lens.style.top = y - 75 + "px";
+    lens.style.backgroundSize = `${r.width * Z}px ${r.height * Z}px`; lens.style.backgroundPosition = `${-(x * Z - 75)}px ${-(y * Z - 75)}px`;
+  });
+})();
+
+// ===================== солнце: переключатель =====================
+(() => {
+  const sw = $("#pvSw"), tags = $("#tags"), sun = $("#sunBig");
+  const draw = () => { tags.innerHTML = t("pv.tags").map((s, i) => `<span class="tag" style="--i:${i}"><svg><use href="#i-sun"/></svg>${s}</span>`).join("") + `<span class="none">${t("pv.none")}</span>`; };
+  sw.addEventListener("change", () => { tags.classList.toggle("off", !sw.checked); sun.classList.toggle("off", !sw.checked); });
+  langHooks.push(draw);
+})();
+
+// ===================== одометр (крутящиеся цифры) =====================
+function odo(el, str) {
+  const chars = [...str];
+  if (el.children.length !== chars.length || [...el.children].some((c, i) => (/\d/.test(chars[i])) !== c.classList.contains("d"))) {
+    el.innerHTML = chars.map((c) => /\d/.test(c) ? `<span class="d"><i>${[0,1,2,3,4,5,6,7,8,9].map((n) => `<b>${n}</b>`).join("")}</i></span>` : `<span>${c}</span>`).join("");
+  }
+  [...el.children].forEach((c, i) => { if (c.classList.contains("d")) c.firstChild.style.transform = `translateY(${-chars[i] * 1}em)`; else c.textContent = chars[i]; });
+}
+
+// ===================== желейный ползунок =====================
+function jelly(box, onInput) {
+  const inp = $("input", box), th = $(".th", box); let last = +inp.value, lt = performance.now(), rest;
+  const upd = () => { box.style.setProperty("--p", ((inp.value - inp.min) / (inp.max - inp.min) * 100) + "%"); };
+  inp.addEventListener("input", () => {
+    const now = performance.now(), v = (inp.value - last) / (inp.max - inp.min) / Math.max(8, now - lt) * 1000; last = +inp.value; lt = now;
+    const s = Math.min(.5, Math.abs(v) * .6);
+    if (!RM) { box.style.setProperty("--sx", 1 + s); box.style.setProperty("--sy", 1 - s * .6); clearTimeout(rest); rest = setTimeout(() => { box.style.setProperty("--sx", 1); box.style.setProperty("--sy", 1); }, 90); }
+    upd(); onInput();
+  });
+  upd();
+}
+
+// ===================== расчёт запаса: диск, барабан =====================
+(() => {
+  const CAPS = [2.56, 5.12, 7.68, 10.24, 15.36, 20.48], dial = $("#dial"), ptr = $(".ptr", dial), A0 = -135, A1 = 135;
+  let ci = 1, cut = 20;
+  CAPS.forEach((c, i) => { const tk = document.createElement("span"); tk.className = "tick"; const a = A0 + (A1 - A0) * i / (CAPS.length - 1); tk.style.transform = `rotate(${a}deg) translateY(-66px)`; tk.dataset.i = i; dial.appendChild(tk); });
+  const setCap = (i) => { ci = Math.max(0, Math.min(CAPS.length - 1, i)); ptr.style.setProperty("--a", (A0 + (A1 - A0) * ci / (CAPS.length - 1)) + "deg"); $("#dialV").textContent = nf(CAPS[ci], 2); $$(".tick", dial).forEach((tk) => tk.classList.toggle("on", +tk.dataset.i <= ci)); calc(); if (navigator.vibrate && !FINE && navigator.userActivation && navigator.userActivation.hasBeenActive) navigator.vibrate(8); };
+  let drag = false;
+  const angle = (e) => { const r = dial.getBoundingClientRect(); let a = Math.atan2(e.clientX - r.left - r.width / 2, -(e.clientY - r.top - r.height / 2)) * 180 / Math.PI; return a; };
+  dial.addEventListener("pointerdown", (e) => { drag = true; dial.setPointerCapture(e.pointerId); move(e); });
+  const move = (e) => { if (!drag) return; const a = Math.max(A0, Math.min(A1, angle(e))), i = Math.round((a - A0) / (A1 - A0) * (CAPS.length - 1)); if (i !== ci) setCap(i); };
+  dial.addEventListener("pointermove", move); dial.addEventListener("pointerup", () => drag = false); dial.addEventListener("pointercancel", () => drag = false);
+  dial.addEventListener("keydown", (e) => { if (["ArrowRight", "ArrowUp"].includes(e.key)) { e.preventDefault(); setCap(ci + 1); } if (["ArrowLeft", "ArrowDown"].includes(e.key)) { e.preventDefault(); setCap(ci - 1); } });
+  dial.addEventListener("wheel", (e) => { e.preventDefault(); setCap(ci + (e.deltaY < 0 ? 1 : -1)); }, { passive: false });
+  // барабан
+  const wheel = $("#wheel"), VALS = []; for (let v = 5; v <= 50; v += 5) VALS.push(v);
+  wheel.innerHTML = '<div class="pad"></div>' + VALS.map((v) => `<div data-v="${v}">${v}</div>`).join("") + '<div class="pad"></div>';
+  const items = $$("[data-v]", wheel);
+  const onScroll = () => {
+    const mid = wheel.scrollTop + 75; let best = items[0], bd = 1e9;
+    items.forEach((it) => { const c = it.offsetTop + 25, d = c - mid; if (Math.abs(d) < bd) { bd = Math.abs(d); best = it; } it.style.transform = `rotateX(${Math.max(-70, Math.min(70, -d * .9))}deg)`; });
+    items.forEach((it) => it.classList.toggle("on", it === best));
+    if (+best.dataset.v !== cut) { cut = +best.dataset.v; calc(); }
+  };
+  wheel.addEventListener("scroll", onScroll, { passive: true });
+  wheel.addEventListener("keydown", (e) => { if (e.key === "ArrowDown" || e.key === "ArrowUp") { e.preventDefault(); wheel.scrollBy({ top: e.key === "ArrowDown" ? 50 : -50, behavior: "smooth" }); } });
+  const calc = () => {
+    const load = +$("#loadIn").value; $("#loadV").textContent = nf(load);
+    const min = CAPS[ci] * 1000 * (100 - cut) / 100 * .92 / load * 60, h = Math.floor(min / 60), m = Math.round(min % 60);
+    odo($("#bkH"), String(Math.min(h, 999))); odo($("#bkM"), pad(m === 60 ? 59 : m));
+  };
+  jelly($("#loadJ"), calc);
+  langHooks.push((first) => { setCap(ci); if (first) requestAnimationFrame(() => { wheel.scrollTop = VALS.indexOf(20) * 50; onScroll(); }); calc(); });
+})();
+
+// ===================== расчёт стоимости: переключатель, степпер =====================
+(() => {
+  let per = "m", price = 4.32;
+  const plan = $("#plan"), out = $("#priceV");
+  const calc = () => {
+    const kwh = +$("#kwhIn").value; $("#kwhV").textContent = nf(kwh);
+    out.textContent = nf(price, 2);
+    odo($("#costV"), nf(Math.round(kwh * price * (per === "y" ? 12 : 1))).replace(/\s/g, " "));
+  };
+  $$("button", plan).forEach((b) => b.onclick = () => { per = b.dataset.p; $$("button", plan).forEach((x) => x.setAttribute("aria-pressed", x === b)); movePill(plan, b); calc(); });
+  const step = (d) => { price = Math.max(.1, Math.min(20, Math.round((price + d) * 100) / 100)); out.classList.remove("up", "dn"); void out.offsetWidth; out.classList.add(d > 0 ? "up" : "dn"); calc(); };
+  $("#pPlus").onclick = () => step(.1); $("#pMinus").onclick = () => step(-.1);
+  jelly($("#kwhJ"), calc);
+  langHooks.push(() => { requestAnimationFrame(() => movePill(plan, $(`button[data-p="${per}"]`, plan))); calc(); });
+})();
+
+// ===================== безопасность: «проведите», шаги, подсказки =====================
+(() => {
+  const sl = $("#slide"), th = $("#slideTh"), steps = $("#steps"); let x0 = null, x = 0, done = false;
+  const max = () => sl.clientWidth - 60;
+  const set = (v) => { x = v; sl.style.setProperty("--x", v + "px"); };
+  const drawSteps = (n, running) => { steps.innerHTML = t("sf.steps").map(([a, b], i) => `<li class="${i < n ? "done" : i === n && running ? "run" : ""}"><span class="s"><svg><use href="#i-check"/></svg></span><div><span class="${i === n && running ? "shine" : ""}">${a}</span><small>${b}</small></div></li>`).join("") + (n >= 4 ? `<li style="grid-template-columns:1fr"><button class="btn btn-ghost" style="height:44px;font-size:15px" id="again">${t("sf.again")}</button></li>` : ""); const ag = $("#again"); if (ag) ag.onclick = reset; };
+  const run = () => { done = true; sl.classList.add("ok"); $("#slideL").textContent = t("sf.okL"); let i = 0; const go = () => { drawSteps(i, true); if (i < 4) setTimeout(() => { i++; go(); }, RM ? 50 : 750); }; go(); };
+  const reset = () => { done = false; sl.classList.remove("ok"); sl.classList.add("back"); set(0); $("#slideL").textContent = t("sf.slide"); drawSteps(0, false); setTimeout(() => sl.classList.remove("back"), 500); };
+  th.addEventListener("pointerdown", (e) => { if (done) return; x0 = e.clientX - x; th.setPointerCapture(e.pointerId); sl.classList.remove("back"); });
+  th.addEventListener("pointermove", (e) => { if (x0 === null) return; set(Math.max(0, Math.min(max(), e.clientX - x0))); });
+  const up = () => { if (x0 === null) return; x0 = null; if (x > max() * .85) { set(max()); run(); } else { sl.classList.add("back"); set(0); } };
+  th.addEventListener("pointerup", up); th.addEventListener("pointercancel", up);
+  th.addEventListener("keydown", (e) => { if (!done && (e.key === "Enter" || e.key === " " || e.key === "ArrowRight")) { e.preventDefault(); sl.classList.add("back"); set(max()); run(); } });
+  langHooks.push(() => {
+    $("#sfSub").innerHTML = t("sf.sub").replace("{soc}", '<span class="term" tabindex="0" data-tip="term.soc">SOC</span>').replace("{eps}", '<span class="term" tabindex="0" data-tip="term.eps">EPS</span>');
+    if (!done) { $("#slideL").textContent = t("sf.slide"); drawSteps(0, false); } else drawSteps(4, false);
+    bindTips();
+  });
+  // подсказка, которая перетекает между терминами
+  const tip = $("#tip"); let hideT;
+  function bindTips() { $$(".term").forEach((el) => {
+    const show = () => { clearTimeout(hideT); tip.textContent = t(el.dataset.tip); const r = el.getBoundingClientRect(); tip.classList.add("on"); const w = tip.offsetWidth; tip.style.left = Math.max(12, Math.min(innerWidth - w - 12, r.left + r.width / 2 - w / 2)) + "px"; tip.style.top = (r.top - tip.offsetHeight - 10) + "px"; };
+    const hide = () => { hideT = setTimeout(() => tip.classList.remove("on"), 150); };
+    el.onpointerenter = show; el.onfocus = show; el.onclick = show; el.onpointerleave = hide; el.onblur = hide;
+  }); }
+  addEventListener("scroll", () => tip.classList.remove("on"), { passive: true });
+})();
+
+// ===================== колода скриншотов =====================
+(() => {
+  const deck = $("#deck"), dots = $("#dots"); let order = SHOTS.map((_, i) => i), top = 0;
+  const lay = () => {
+    const cards = $$(".c", deck);
+    order.forEach((idx, pos) => { const c = cards[idx]; c.style.zIndex = 10 - pos; c.style.transform = pos > 3 ? "translateY(40px) scale(.8)" : `translateY(${pos * 14}px) scale(${1 - pos * .05}) rotate(${pos % 2 ? 1 : -1}deg)`; c.style.opacity = pos > 3 ? 0 : 1; });
+    $$("i", dots).forEach((d, i) => d.classList.toggle("on", i === order[0]));
+  };
+  const next = (dir = 1) => { const c = $$(".c", deck)[order[0]]; c.style.transform = `translateX(${dir * 140}%) rotate(${dir * 20}deg)`; c.style.opacity = 0; setTimeout(() => { order.push(order.shift()); lay(); }, 280); };
+  const prev = () => { order.unshift(order.pop()); lay(); };
+  langHooks.push(() => {
+    deck.innerHTML = SHOTS.map((s) => `<div class="c"><img src="${shot(s)}" alt="" loading="lazy"></div>`).join("");
+    dots.innerHTML = SHOTS.map(() => "<i></i>").join("");
+    $$(".c", deck).forEach((c) => {
+      let sx = null, dx = 0;
+      c.addEventListener("pointerdown", (e) => { if ($$(".c", deck)[order[0]] !== c) return; sx = e.clientX; c.classList.add("drag"); c.setPointerCapture(e.pointerId); });
+      c.addEventListener("pointermove", (e) => { if (sx === null) return; dx = e.clientX - sx; c.style.transform = `translateX(${dx}px) rotate(${dx / 14}deg)`; });
+      const up = () => { if (sx === null) return; sx = null; c.classList.remove("drag"); if (Math.abs(dx) > 80) next(Math.sign(dx)); else lay(); dx = 0; };
+      c.addEventListener("pointerup", up); c.addEventListener("pointercancel", up);
+    });
+    lay();
+  });
+  $("#dNext").onclick = () => next(1); $("#dPrev").onclick = prev;
+})();
+
+// ===================== старт: список и шаги =====================
+(() => {
+  const boxes = $$(".chk input"), ready = $("#ready"), prog = $("#prog");
+  boxes.forEach((b) => b.addEventListener("change", () => ready.classList.toggle("on", boxes.every((x) => x.checked))));
+  prog.addEventListener("reveal", () => {});
+  new IntersectionObserver((es) => es.forEach((e) => { if (!e.isIntersecting) return; const lis = $$("li", prog); lis.forEach((li, i) => setTimeout(() => { li.classList.add("on"); prog.style.setProperty("--sp", i / (lis.length - 1)); }, RM ? 0 : 500 + i * 700)); }), { threshold: .5 }).observe(prog);
+})();
+
+// ===================== вопросы: раскрытие и «печать» ответа =====================
+(() => {
+  const list = $("#faqList");
+  langHooks.push(() => {
+    list.innerHTML = t("faq").map(([q], i) => `<div class="card q rv in"><button aria-expanded="false"><span>${q}</span><i><svg><use href="#i-plus"/></svg></i></button><div class="a"><div data-i="${i}"></div></div></div>`).join("");
+    $$(".q", list).forEach((q) => {
+      const btn = $("button", q), box = $(".a > div", q);
+      btn.onclick = () => {
+        const open = !q.classList.contains("open"); q.classList.toggle("open", open); btn.setAttribute("aria-expanded", open);
+        if (!open) return;
+        const ans = t("faq")[+box.dataset.i][1];
+        if (RM) { box.innerHTML = `<p>${ans}</p>`; return; }
+        box.innerHTML = '<div class="goo"><i></i><i></i><i></i></div>';
+        setTimeout(() => { box.innerHTML = "<p>" + ans.split(" ").map((w, i) => `<span class="w" style="animation-delay:${i * 28}ms">${w}</span>`).join(" ") + "</p>"; }, 550);
+      };
+    });
+  });
+})();
+
+// ===================== разработчик: копирование, сердце, поделиться =====================
+$$(".copy").forEach((b) => b.onclick = () => { navigator.clipboard && navigator.clipboard.writeText(b.dataset.copy); b.classList.add("ok"); setTimeout(() => b.classList.remove("ok"), 1600); });
+$("#heart").onclick = (e) => {
+  const h = e.currentTarget; h.classList.toggle("on"); if (!h.classList.contains("on") || RM) return;
+  const cs = ["var(--red)", "var(--yellow)", "var(--green)", "var(--blue)", "var(--orange)"];
+  for (let i = 0; i < 14; i++) { const p = document.createElement("span"); p.className = "p"; const a = i / 14 * Math.PI * 2, d = 40 + Math.random() * 26; p.style.setProperty("--dx", Math.cos(a) * d + "px"); p.style.setProperty("--dy", Math.sin(a) * d + "px"); p.style.background = cs[i % cs.length]; h.appendChild(p); setTimeout(() => p.remove(), 800); }
+};
+(() => {
+  const sh = $("#share"), btn = $("#shareBtn"), url = "https://serviszbirka-droid.github.io/luxpower-app/";
+  $("#tgShare").href = "https://t.me/share/url?url=" + encodeURIComponent(url) + "&text=" + encodeURIComponent("Monitor for LuxPower");
+  btn.onclick = (e) => { e.stopPropagation(); const o = !sh.classList.contains("open"); sh.classList.toggle("open", o); btn.setAttribute("aria-expanded", o); };
+  document.addEventListener("click", (e) => { if (!sh.contains(e.target)) { sh.classList.remove("open"); btn.setAttribute("aria-expanded", false); } });
+  $(".cplink").onclick = () => { navigator.clipboard && navigator.clipboard.writeText(url); const s = $(".cplink span"); s.textContent = "✓"; setTimeout(() => { s.textContent = t("dev.copylink"); sh.classList.remove("open"); }, 900); };
+  // билет слегка наклоняется за курсором
+  const pass = $("#pass");
+  if (FINE && !RM) { pass.addEventListener("pointermove", (e) => { const r = pass.getBoundingClientRect(); pass.style.transform = `perspective(1200px) rotateY(${((e.clientX - r.left) / r.width - .5) * 6}deg) rotateX(${-((e.clientY - r.top) / r.height - .5) * 6}deg)`; }); pass.addEventListener("pointerleave", () => pass.style.transform = ""); }
+})();
+
+// ===================== док в подвале =====================
+(() => {
+  const dock = $("#dock"), items = $$("a", dock);
+  if (!FINE || RM) return;
+  dock.addEventListener("pointermove", (e) => items.forEach((a) => { const r = a.getBoundingClientRect(), d = Math.abs(e.clientX - (r.left + r.width / 2)); a.style.setProperty("--s", 1 + Math.max(0, .55 * (1 - d / 140))); }));
+  dock.addEventListener("pointerleave", () => items.forEach((a) => a.style.setProperty("--s", 1)));
+})();
+
+// ===================== нижняя панель и прогресс =====================
+(() => {
+  const bar = $("#bbar"), links = $$("a", bar), ids = links.map((a) => a.getAttribute("href").slice(1));
+  const pos = () => { const on = $("a.on", bar); if (on) { const p = $(".pill", bar); p.style.left = on.offsetLeft + "px"; p.style.width = on.offsetWidth + "px"; } };
+  const upd = () => {
+    const h = document.documentElement.scrollHeight - innerHeight; $("#progress").style.transform = `scaleX(${h > 0 ? scrollY / h : 0})`;
+    let cur = ids[0]; ids.forEach((id) => { const el = document.getElementById(id); if (el && el.getBoundingClientRect().top < innerHeight * .4) cur = id; });
+    links.forEach((a) => a.classList.toggle("on", a.getAttribute("href") === "#" + cur)); pos();
+  };
+  addEventListener("scroll", upd, { passive: true }); addEventListener("resize", upd); langHooks.push(() => requestAnimationFrame(upd));
+})();
+
+// ===================== палитра команд (Ctrl+K) =====================
+(() => {
+  const box = $("#cmdk"), inp = $("#cmdIn"), ul = $("#cmdList"); let sel = 0, items = [];
+  const build = () => [
+    { i: "i-dl", n: t("cmd.dl"), f: () => location.href = $("#dl").href },
+    { i: "i-bolt", n: t("nav.live"), f: () => location.hash = "day" },
+    { i: "i-off", n: t("out.k"), f: () => location.hash = "outage" },
+    { i: "i-screen", n: t("nav.screens"), f: () => location.hash = "screens" },
+    { i: "i-sun", n: t("pv.k"), f: () => location.hash = "solar" },
+    { i: "i-calc", n: t("nav.calc"), f: () => location.hash = "calc" },
+    { i: "i-shield", n: t("sf.k"), f: () => location.hash = "safe" },
+    { i: "i-q", n: t("nav.faq"), f: () => location.hash = "faq" },
+    { i: "i-off", n: t("cmd.out"), f: () => window.toggleOutage() },
+    { i: "i-moon", n: t("cmd.theme"), f: () => setTheme(document.documentElement.dataset.theme === "light" ? "dark" : "light") },
+    { i: "i-globe", n: t("cmd.lang") + "Українська", f: () => applyLang("uk") },
+    { i: "i-globe", n: t("cmd.lang") + "Русский", f: () => applyLang("ru") },
+    { i: "i-globe", n: t("cmd.lang") + "English", f: () => applyLang("en") },
+    { i: "i-shield", n: t("f.privacy"), f: () => location.href = "PRIVACY" },
+    { i: "i-file", n: t("f.terms"), f: () => location.href = "TERMS" },
+  ];
+  const draw = () => {
+    const q = inp.value.trim().toLowerCase(); items = build().filter((x) => x.n.toLowerCase().includes(q)); sel = Math.min(sel, Math.max(0, items.length - 1));
+    ul.innerHTML = items.map((x, i) => `<li class="${i === sel ? "sel" : ""}" data-i="${i}"><svg><use href="#${x.i}"/></svg>${x.n}${i === sel ? "<kbd>Enter</kbd>" : ""}</li>`).join("");
+  };
+  const open = () => { box.classList.add("on"); inp.placeholder = t("cmd.ph"); inp.value = ""; sel = 0; draw(); setTimeout(() => inp.focus(), 50); };
+  const close = () => box.classList.remove("on");
+  const runSel = () => { const it = items[sel]; close(); if (it) it.f(); };
+  $("#cmdBtn").onclick = open;
+  addEventListener("keydown", (e) => { if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") { e.preventDefault(); box.classList.contains("on") ? close() : open(); } else if (e.key === "Escape") close(); });
+  inp.addEventListener("input", () => { sel = 0; draw(); });
+  inp.addEventListener("keydown", (e) => { if (e.key === "ArrowDown") { e.preventDefault(); sel = (sel + 1) % Math.max(1, items.length); draw(); } else if (e.key === "ArrowUp") { e.preventDefault(); sel = (sel - 1 + items.length) % Math.max(1, items.length); draw(); } else if (e.key === "Enter") runSel(); });
+  ul.addEventListener("click", (e) => { const li = e.target.closest("li"); if (li) { sel = +li.dataset.i; runSel(); } });
+  ul.addEventListener("pointermove", (e) => { const li = e.target.closest("li"); if (li && +li.dataset.i !== sel) { sel = +li.dataset.i; draw(); } });
+  box.addEventListener("click", (e) => { if (e.target === box) close(); });
+})();
+
+// ===================== старт =====================
+(() => {
+  const th = store.get("theme"); if (th) setTheme(th);
+  const saved = store.get("lang"), nl = (navigator.language || "uk").slice(0, 2).toLowerCase();
+  const l = T[saved] ? saved : nl === "ru" ? "ru" : (nl === "uk" || nl === "be") ? "uk" : nl === "en" ? "en" : "uk";
+  applyLang(l, true);
+  if (document.fonts) document.fonts.ready.then(() => applyLang(L));
+})();
+</script>
+</body>
+</html>

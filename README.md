@@ -2,7 +2,8 @@
 
 <img src="icon-512.png" width="96" alt="">
 
-**[⬇ Завантажити останню версію (APK)](https://github.com/serviszbirka-droid/luxpower-app/releases/latest)**
+**[⬇ Завантажити останню версію (APK)](https://github.com/serviszbirka-droid/luxpower-app/releases/latest)** ·
+**[🌐 Сайт застосунку](https://serviszbirka-droid.github.io/luxpower-app/)**
 
 Неофіційний застосунок для власників інверторів LuxPower з акумулятором. Показує, що відбувається з живленням
 дому: чи є мережа, скільки споживає дім, скільки заряду в акумуляторі й на скільки його вистачить.
