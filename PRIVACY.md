@@ -27,6 +27,10 @@ are responsible for your actions in it.
 The app connects only to the inverter manufacturer’s server — the same one the manufacturer’s own app uses.
 How the manufacturer handles your account data is governed by the manufacturer’s own policy.
 
+### Demo mode
+
+In demo mode the app runs on built-in made-up data, does not connect to any inverter or server, and sends nothing anywhere.
+
 ### Permissions
 
 The app needs one permission: network access.
@@ -63,6 +67,10 @@ The app is not intended for children and does not collect their data.
 
 Застосунок звертається лише до сервера виробника інвертора — того самого, з яким працює офіційний застосунок
 виробника. Як виробник обробляє дані вашого облікового запису, визначає його власна політика.
+
+### Демо-режим
+
+У демо-режимі застосунок працює на вбудованих вигаданих даних, не підключається до інвертора чи сервера й нічого нікуди не надсилає.
 
 ### Дозволи
 
@@ -101,6 +109,10 @@ The app is not intended for children and does not collect their data.
 Приложение обращается только к серверу производителя инвертора — тому же, с которым работает официальное
 приложение производителя. Как производитель обрабатывает данные вашей учётной записи, определяет его
 собственная политика.
+
+### Демо-режим
+
+В демо-режиме приложение работает на встроенных вымышленных данных, не подключается к инвертору или серверу и ничего никуда не отправляет.
 
 ### Разрешения
 

@@ -20,6 +20,7 @@
 ## Можливості
 
 - Вхід за обліковим записом інвертора — тим самим, що в застосунку виробника
+- Демо-режим: перегляньте всі екрани без входу, кнопка «Переглянути демо» на екрані входу
 - Автовизначення інвертора, акумулятора й сонячних панелей
 - Мережа, навантаження, акумулятор і сонце на одному екрані
 - Запас автономної роботи за поточного споживання
@@ -60,7 +61,7 @@ It is not affiliated with or endorsed by the inverter manufacturer. You use it a
 **Install:** download `MonitorForLuxPower-….apk` from the latest release on your phone, open it, allow installation from
 this source, then sign in with your inverter account. Android 6.0 or newer is required.
 
-Features: sign in with your inverter account · automatic detection of the inverter, battery and solar panels ·
+Features: sign in with your inverter account · a demo mode with no sign-in (“Try the demo” on the sign-in screen) · automatic detection of the inverter, battery and solar panels ·
 grid, load, battery and solar on one screen · backup time · a dedicated outage screen · daily consumption,
 solar generation and cost · 30-day outage log · inverter and battery settings with hints · Ukrainian, Russian
 and English.
@@ -80,7 +81,7 @@ and English.
 **Установка:** скачайте на телефон файл `MonitorForLuxPower-….apk` из последней версии, откройте его, разрешите установку
 из этого источника и войдите с учётной записью инвертора. Нужен Android 6.0 или новее.
 
-Возможности: вход по учётной записи инвертора · автоопределение инвертора, аккумулятора и солнечных панелей ·
+Возможности: вход по учётной записи инвертора · демо-режим без входа (кнопка «Посмотреть демо» на экране входа) · автоопределение инвертора, аккумулятора и солнечных панелей ·
 сеть, нагрузка, аккумулятор и солнце на одном экране · запас автономной работы · отдельный экран при отключении
 сети · потребление, солнечная генерация и стоимость за день · журнал отключений за 30 дней · настройки инвертора
 и аккумулятора с подсказками · украинский, русский и английский языки.
