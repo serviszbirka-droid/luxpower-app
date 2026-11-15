@@ -1,6 +1,6 @@
 # Privacy Policy · Політика конфіденційності · Политика конфиденциальности
 
-App: **LuxPower** (package `app.myinverter`) · Effective 15 November 2026
+App: **Monitor for LuxPower** (package `app.myinverter`) · Effective 15 November 2026
 Developer: serviszbirka-droid · <https://github.com/serviszbirka-droid> · serviszbirka@gmail.com · +380960019913
 
 ---
@@ -26,12 +26,6 @@ are responsible for your actions in it.
 
 The app connects only to the inverter manufacturer’s server — the same one the manufacturer’s own app uses.
 How the manufacturer handles your account data is governed by the manufacturer’s own policy.
-
-### Sign-up
-
-If you create an account in the app, the details you enter (login, password, email, station name, country,
-Wi-Fi module serial number and PIN, installer code) are sent to the inverter manufacturer’s server, the same way
-as when signing up on its website. The owner of the installer code can see stations registered with that code.
 
 ### Permissions
 
@@ -70,12 +64,6 @@ The app is not intended for children and does not collect their data.
 Застосунок звертається лише до сервера виробника інвертора — того самого, з яким працює офіційний застосунок
 виробника. Як виробник обробляє дані вашого облікового запису, визначає його власна політика.
 
-### Реєстрація
-
-Якщо ви створюєте обліковий запис у застосунку, введені дані (логін, пароль, пошта, назва станції, країна,
-серійний номер і PIN Wi-Fi-модуля, код інсталятора) надсилаються на сервер виробника інвертора — так само,
-як під час реєстрації на його сайті. Власник коду інсталятора бачить станції, зареєстровані з цим кодом.
-
 ### Дозволи
 
 Застосунку потрібен один дозвіл — доступ до мережі.
@@ -113,12 +101,6 @@ The app is not intended for children and does not collect their data.
 Приложение обращается только к серверу производителя инвертора — тому же, с которым работает официальное
 приложение производителя. Как производитель обрабатывает данные вашей учётной записи, определяет его
 собственная политика.
-
-### Регистрация
-
-Если вы создаёте учётную запись в приложении, введённые данные (логин, пароль, почта, название станции, страна,
-серийный номер и PIN Wi-Fi-модуля, код установщика) отправляются на сервер производителя инвертора — так же,
-как при регистрации на его сайте. Владелец кода установщика видит станции, зарегистрированные с этим кодом.
 
 ### Разрешения
 

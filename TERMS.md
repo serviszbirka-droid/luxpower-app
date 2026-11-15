@@ -1,6 +1,6 @@
 # Terms of use · Умови використання · Условия использования
 
-App: **LuxPower** · Effective 15 November 2026
+App: **Monitor for LuxPower** · Effective 15 November 2026
 
 ---
 
