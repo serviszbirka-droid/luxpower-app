@@ -37,7 +37,7 @@
 2. Відкрийте завантажений файл. Android попросить дозволити встановлення з цього джерела — дозвольте.
 3. Запустіть застосунок, прийміть умови й увійдіть з логіном і паролем облікового запису інвертора.
 
-Потрібен Android 6.0 або новіший. Щоб оновити застосунок, встановіть нову версію поверх старої — налаштування збережуться.
+Потрібен Android 7.0 або новіший. Щоб оновити застосунок, встановіть нову версію поверх старої — налаштування збережуться.
 
 ## Що варто знати
 
@@ -59,7 +59,7 @@ It is not affiliated with or endorsed by the inverter manufacturer. You use it a
 [terms of use](TERMS.md) and the [privacy policy](PRIVACY.md).
 
 **Install:** download `MonitorForLuxPower-….apk` from the latest release on your phone, open it, allow installation from
-this source, then sign in with your inverter account. Android 6.0 or newer is required.
+this source, then sign in with your inverter account. Android 7.0 or newer is required.
 
 Features: sign in with your inverter account · a demo mode with no sign-in (“Try the demo” on the sign-in screen) · automatic detection of the inverter, battery and solar panels ·
 grid, load, battery and solar on one screen · backup time · a dedicated outage screen · daily consumption,
@@ -79,7 +79,7 @@ and English.
 [условия использования](TERMS.md) и [политику конфиденциальности](PRIVACY.md).
 
 **Установка:** скачайте на телефон файл `MonitorForLuxPower-….apk` из последней версии, откройте его, разрешите установку
-из этого источника и войдите с учётной записью инвертора. Нужен Android 6.0 или новее.
+из этого источника и войдите с учётной записью инвертора. Нужен Android 7.0 или новее.
 
 Возможности: вход по учётной записи инвертора · демо-режим без входа (кнопка «Посмотреть демо» на экране входа) · автоопределение инвертора, аккумулятора и солнечных панелей ·
 сеть, нагрузка, аккумулятор и солнце на одном экране · запас автономной работы · отдельный экран при отключении
