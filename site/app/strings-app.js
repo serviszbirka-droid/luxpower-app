@@ -223,3 +223,34 @@ I18N.add({
     "inv.confirm.note.demo": "Demo: the value is not sent anywhere.",
   },
 });
+
+// Технічна підтримка: контакти установника й дилера з порталу виробника.
+I18N.add({
+  uk: {
+    "set.sec.support": "Технічна підтримка",
+    "support.installer": "Ваш установник", "support.dealer": "Дилер", "support.both": "Установник і дилер", "support.other": "Підтримка",
+    "support.none": "Установник не вказав контактів підтримки на порталі виробника. Зверніться до компанії, яка встановлювала обладнання.",
+    "support.hint": "Контакти задає ваш установник або дилер на порталі виробника — застосунок лише показує їх. Із питань обладнання, гарантії й налаштувань звертайтеся до них.",
+    "support.call": "Подзвонити", "support.write": "Написати", "support.copy": "Скопіювати", "support.copied": "Скопійовано",
+    "support.phone": "Телефон", "support.email": "Пошта", "support.updated": "Оновлено {d}", "support.refresh": "Оновити контакти", "support.busy": "Оновлюємо…",
+    "support.err": "Не вдалося отримати контакти. Спробуйте пізніше.",
+  },
+  ru: {
+    "set.sec.support": "Техническая поддержка",
+    "support.installer": "Ваш установщик", "support.dealer": "Дилер", "support.both": "Установщик и дилер", "support.other": "Поддержка",
+    "support.none": "Установщик не указал контактов поддержки на портале производителя. Обратитесь в компанию, которая устанавливала оборудование.",
+    "support.hint": "Контакты задаёт ваш установщик или дилер на портале производителя — приложение только показывает их. По вопросам оборудования, гарантии и настроек обращайтесь к ним.",
+    "support.call": "Позвонить", "support.write": "Написать", "support.copy": "Скопировать", "support.copied": "Скопировано",
+    "support.phone": "Телефон", "support.email": "Почта", "support.updated": "Обновлено {d}", "support.refresh": "Обновить контакты", "support.busy": "Обновляем…",
+    "support.err": "Не удалось получить контакты. Попробуйте позже.",
+  },
+  en: {
+    "set.sec.support": "Technical support",
+    "support.installer": "Your installer", "support.dealer": "Dealer", "support.both": "Installer and dealer", "support.other": "Support",
+    "support.none": "Your installer has not added support contacts on the manufacturer’s portal. Contact the company that installed your equipment.",
+    "support.hint": "These contacts are set by your installer or dealer on the manufacturer’s portal; the app only shows them. Contact them about your equipment, warranty and settings.",
+    "support.call": "Call", "support.write": "Message", "support.copy": "Copy", "support.copied": "Copied",
+    "support.phone": "Phone", "support.email": "Email", "support.updated": "Updated {d}", "support.refresh": "Refresh contacts", "support.busy": "Refreshing…",
+    "support.err": "Couldn’t get the contacts. Try again later.",
+  },
+});

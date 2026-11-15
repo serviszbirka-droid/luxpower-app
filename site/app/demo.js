@@ -93,6 +93,8 @@
   const row = () => ({ serialNum: SERIAL, datalogSn: "DEMO000000", deviceTypeText: "SNA 6K", plantName: "Demo", batteryType: "LITHIUM", powerRatingText: "6kW", sohText: "100%", batCapacity: "200", batParallelNum: 1, pvStringNumber: 2, lost: false });
 
   function answer(path, form) {
+    // контакты техподдержки в демо — заведомо вымышленные
+    if (path.endsWith("/api/login")) return { success: true, techInfo: { techInfoType1: "WHATSAPP_ID", techInfo1: "+380000000000", techInfoType2: "EMAIL", techInfo2: "support@example.com", techInfoCount: 2 } };
     if (path.includes("inverter/list") || path.includes("inverterOverview")) return { success: true, rows: [row()] };
     if (path.includes("refreshInputData")) return { success: true };
     if (path.includes("getInverterRuntime")) return runtime();

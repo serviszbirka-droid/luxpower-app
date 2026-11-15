@@ -195,7 +195,94 @@
     S.overloadW = Math.round(acc.ratedW * 0.85 / 100) * 100;
     acc.estKwh = null;
     if (S.capSerial !== acc.serial) { step(t("login.step.capacity")); try { acc.estKwh = await estimateCapacity(step); } catch (e) { /* останется значение от инвертора */ } }
+    await fetchSupport();                                     // контакты поддержки — не критично, при ошибке раздел покажет «нет данных»
     N.saveAccount(JSON.stringify(acc)); saveSettings();
+  }
+
+  // ---------------------------------------------------------------- техническая поддержка
+  // Контакты установщика и дилера отдаёт вход мобильного API производителя (/api/login) в блоке techInfo:
+  // techInfoType1/techInfo1 — родительская учётная запись владельца (установщик), techInfoType2/techInfo2 — следующая выше (дилер).
+  // Тот же вход, что в официальном приложении; сессию веб-входа он не сбрасывает. Обновляется при входе и не чаще раза в сутки.
+  const SUPPORT_MS = 86400000;
+  function parseSupport(body) {
+    const ti = body && body.techInfo && typeof body.techInfo === "object" ? body.techInfo : {}, out = [];
+    const n = Math.min(4, Math.max(2, parseInt(ti.techInfoCount, 10) || 0));
+    for (let i = 1; i <= n; i++) {
+      const value = String(ti["techInfo" + i] == null ? "" : ti["techInfo" + i]).trim().slice(0, 80);
+      const type = String(ti["techInfoType" + i] || "").toUpperCase().replace(/[^A-Z0-9_]/g, "").slice(0, 30);
+      if (!value) continue;
+      const role = i === 1 ? "installer" : i === 2 ? "dealer" : "other", same = out.find((c) => c.type === type && c.value === value);
+      if (same) { if (same.role === "installer" && role === "dealer") same.role = "both"; continue; }
+      out.push({ role, type, value });
+    }
+    return out;
+  }
+  let supportBusy = false;
+  async function fetchSupport() {
+    if (!acc || supportBusy) return false;
+    supportBusy = true;
+    try {
+      const r = await call(acc.server, "/api/login", { account: acc.user, password: acc.pass });
+      const body = r && r.ok ? readJson(r.body, null) : null;
+      if (!body || body.success !== true) return false;      // неверный пароль, сбой сети — оставляем прежние контакты
+      acc.support = { at: Date.now(), list: parseSupport(body) };
+      return true;
+    } catch (e) { return false; } finally { supportBusy = false; }
+  }
+  async function refreshSupportIfStale() {
+    if (!acc || !acc.serial || (acc.support && Date.now() - acc.support.at < SUPPORT_MS)) return;
+    if (await fetchSupport()) { if (!DEMO) N.saveAccount(JSON.stringify(acc)); renderSettings(); }
+  }
+  // кнопки для одного контакта: мессенджер, звонок, почта, копирование
+  function supportActions(c) {
+    const v = c.value, digits = v.replace(/[^\d]/g, ""), phone = /^\+?[\d\s\-().]{7,20}$/.test(v) && digits.length >= 7;
+    const intl = (v.trim().startsWith("+") ? "+" : "") + digits, T = c.type, out = [];
+    const email = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v);
+    if (/WHATSAPP/.test(T) && phone) out.push({ label: "WhatsApp", url: "https://wa.me/" + digits, main: true });
+    if (/TELEGRAM/.test(T)) { if (phone) out.push({ label: "Telegram", url: "https://t.me/+" + digits, main: true }); else if (/^@?[A-Za-z0-9_]{4,32}$/.test(v)) out.push({ label: "Telegram", url: "https://t.me/" + v.replace(/^@/, ""), main: true }); }
+    if (/VIBER/.test(T) && phone) out.push({ label: "Viber", url: "viber://chat?number=" + encodeURIComponent(intl), main: true });
+    if (email) out.push({ label: t("support.write"), url: "mailto:" + v, main: !out.length });
+    if (phone) out.push({ label: t("support.call"), url: "tel:" + intl, main: !out.length });
+    out.push({ label: t("support.copy"), copy: v });
+    return out;
+  }
+  function supportTypeLabel(c) {
+    const T = c.type, map = [["WHATSAPP", "WhatsApp"], ["TELEGRAM", "Telegram"], ["VIBER", "Viber"], ["WECHAT", "WeChat"], ["LINE", "LINE"], ["FACEBOOK", "Facebook"], ["SKYPE", "Skype"], ["EMAIL", t("support.email")], ["MAIL", t("support.email")], ["PHONE", t("support.phone")], ["TEL", t("support.phone")], ["MOBILE", t("support.phone")]];
+    const hit = map.find(([k]) => T.includes(k));
+    return hit ? hit[1] : T ? T.replace(/_ID$/, "").replace(/_/g, " ").toLowerCase().replace(/^./, (x) => x.toUpperCase()) : "";
+  }
+  function supportHtml() {
+    const list = acc && acc.support && Array.isArray(acc.support.list) ? acc.support.list : [];
+    const items = list.map((c, i) => `<div class="cl-acc cl-sup"><span class="k">${t("support." + c.role)}${supportTypeLabel(c) ? " · " + esc(supportTypeLabel(c)) : ""}</span>
+        <span class="v">${esc(c.value)}</span>
+        <div class="cl-sup-b">${supportActions(c).map((a, j) => `<button class="${a.main ? "main" : ""}" data-sup="${i}:${j}">${esc(a.label)}</button>`).join("")}</div></div>`).join("");
+    const when = acc && acc.support ? new Date(acc.support.at).toLocaleDateString(I18N.locale, { day: "numeric", month: "long" }) : "";
+    return (items || `<div class="cl-acc">${t("support.none")}</div>`) +
+      `<em class="cl-note" style="display:block;text-align:left;margin-top:.5rem">${t("support.hint")}${when ? " " + t("support.updated", { d: when }) + "." : ""}</em>
+      ${DEMO ? "" : `<button class="cl-btn ghost" id="clSupRefresh">${t("support.refresh")}</button>`}`;
+  }
+  function bindSupport(pg) {
+    const list = acc && acc.support && Array.isArray(acc.support.list) ? acc.support.list : [];
+    pg.querySelectorAll("[data-sup]").forEach((b) => {
+      const [i, j] = b.dataset.sup.split(":").map(Number), a = list[i] && supportActions(list[i])[j];
+      if (!a) return;
+      b.onclick = () => {
+        if (a.url) return N.open(a.url);
+        const done = () => { b.textContent = t("support.copied"); setTimeout(() => { if (b.isConnected) b.textContent = a.label; }, 1500); };
+        try { navigator.clipboard.writeText(a.copy).then(done, () => { legacyCopy(a.copy); done(); }); } catch (e) { legacyCopy(a.copy); done(); }
+      };
+    });
+    const rb = pg.querySelector("#clSupRefresh");
+    if (rb) rb.onclick = async () => {
+      rb.disabled = true; rb.textContent = t("support.busy");
+      const ok = await fetchSupport();
+      if (ok) { if (!DEMO) N.saveAccount(JSON.stringify(acc)); renderSettings(); return; }
+      if (rb.isConnected) { rb.disabled = false; rb.textContent = t("support.err"); setTimeout(() => { if (rb.isConnected) rb.textContent = t("support.refresh"); }, 2500); }
+    };
+  }
+  function legacyCopy(text) {
+    const ta = document.createElement("textarea"); ta.value = text; ta.setAttribute("readonly", ""); ta.style.cssText = "position:fixed;opacity:0";
+    document.body.appendChild(ta); ta.select(); try { document.execCommand("copy"); } catch (e) { /* без копирования */ } ta.remove();
   }
 
   // ---------------------------------------------------------------- показания
@@ -446,7 +533,12 @@
   .cl-acc { padding: .8rem 1rem; border-radius: 1rem; background: rgba(255, 255, 255, .06); border: 1px solid var(--glass-line); font-size: .9rem; line-height: 1.5; color: var(--ink-2); }
   .cl-acc b { display: block; font-size: 1rem; color: var(--ink); } .cl-acc a { color: var(--grid); text-decoration: none; }
   .cl-saved { color: var(--good); font-size: .8rem; min-height: 1.1em; margin-top: .3rem; text-align: center; }
-  .cl-link { appearance: none; border: 0; background: none; padding: .2rem 0; color: var(--grid); font: inherit; font-size: .9rem; text-align: left; }`;
+  .cl-link { appearance: none; border: 0; background: none; padding: .2rem 0; color: var(--grid); font: inherit; font-size: .9rem; text-align: left; }
+  .cl-sup { margin-bottom: .6rem; } .cl-sup .v { display: block; color: var(--ink); font-size: 1.02rem; word-break: break-all; margin: .1rem 0 .55rem; }
+  .cl-sup .k { font-size: .78rem; color: var(--ink-3); }
+  .cl-sup-b { display: flex; flex-wrap: wrap; gap: .45rem; }
+  .cl-sup-b button { appearance: none; border: 1px solid var(--glass-line); background: rgba(255, 255, 255, .08); color: var(--ink); border-radius: .8rem; padding: .5rem .85rem; font: inherit; font-size: .88rem; font-weight: 600; }
+  .cl-sup-b button.main { background: var(--good); border-color: transparent; color: #04130d; }`;
   document.head.appendChild(css);
   const over = document.createElement("div");
   over.className = "cl-over"; over.hidden = true;
@@ -744,6 +836,8 @@
       <div class="cl-acc"><b>${esc(acc.model || t("pick.inverter"))}</b>${t("set.serial", { sn: esc(acc.serial) })}${acc.plant ? "<br>" + esc(acc.plant) : ""}</div>
       <button class="cl-btn" id="clInverter" style="margin-top:.7rem">${t("set.inverter.open")}</button>
       <em class="cl-note" style="display:block;text-align:left;margin-top:.5rem">${t("set.inverter.hint")}</em>
+      <h3>${t("set.sec.support")}</h3>
+      ${supportHtml()}
       <h3>${t("set.sec.source")}</h3>
       <div class="cl-acc">${t("src.cloud")}</div>
       <button class="cl-btn ghost" id="clRefresh">${t("set.refresh")}</button>
@@ -777,7 +871,8 @@
         <button class="cl-link" data-open="tel:${DEV.phone}">${DEV.phone}</button></div>
       <button class="cl-btn ghost" id="clTerms">${t("about.terms")}</button>`;
     pg.querySelectorAll("[data-open]").forEach((b) => { b.onclick = () => N.open(b.dataset.open); });
-    const saved = () => { $("#clSaved").textContent = t("set.saved"); clearTimeout(renderSettings.timer); renderSettings.timer = setTimeout(() => { const el = $("#clSaved"); if (el) el.textContent = ""; }, 1800); };
+    bindSupport(pg);
+    const saved =() => { $("#clSaved").textContent = t("set.saved"); clearTimeout(renderSettings.timer); renderSettings.timer = setTimeout(() => { const el = $("#clSaved"); if (el) el.textContent = ""; }, 1800); };
     pg.querySelectorAll("[data-k]").forEach((el) => {
       const k = el.dataset.k;
       if (el.type === "checkbox") el.checked = !!S[k]; else if (el.tagName === "SELECT") el.value = S[k];
@@ -826,6 +921,7 @@
     if (!S.accepted) return showTerms(false);
     if (acc && acc.serial) {
       renderSettings(); tick(true);
+      setTimeout(refreshSupportIfStale, DEMO ? 300 : 8000);   // после первых показаний, чтобы не мешать им
       if (sessionStorage.getItem("openSettings")) { sessionStorage.removeItem("openSettings"); setTimeout(() => window.go && window.go(document.querySelectorAll(".page").length - 1, false), 300); }
     } else showLogin();
   });
