@@ -1,0 +1,929 @@
+<!doctype html>
+<html lang="uk">
+<head>
+<meta name="robots" content="noindex">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>Monitor for LuxPower</title>
+<meta name="theme-color" content="#070912">
+<style>
+  :root {
+    --sat: env(safe-area-inset-top, 0px); --sab: env(safe-area-inset-bottom, 0px); --sal: env(safe-area-inset-left, 0px); --sar: env(safe-area-inset-right, 0px);
+    --ink: #f4f3ef; --ink-2: #c9c8be; --ink-3: #8f8e84;
+    --grid: #4b97f0; --load: #f0763c; --bat: #25c28a; --pv: #f2c230;
+    --good: #2bd15a; --warn: #fab219; --crit: #ef4d4d;
+    --glass: rgba(11, 14, 24, .86); --glass-line: rgba(255, 255, 255, .12);
+    --slow: cubic-bezier(.65, 0, .35, 1); --soft: cubic-bezier(.22, 1, .36, 1);
+    --t-roll: 1.5s; --t-fill: 2s; --t-tone: 1.6s;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  [hidden] { display: none !important; }
+  html { font-size: clamp(8.5px, 2.35vh, 24px); }   /* нижняя граница — для экранов высотой около 320 px в альбомной ориентации */
+  html, body { height: 100%; }
+  body {
+    margin: 0; overflow: hidden; background: #070912; color: var(--ink);
+    font: 1rem/1.3 system-ui, Roboto, "Segoe UI", sans-serif; font-variant-numeric: tabular-nums;
+    user-select: none; -webkit-user-select: none; touch-action: none;
+  }
+  #gl { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+  /* затемнение краёв и красная пелена при отключении сети */
+  .vignette { position: fixed; inset: 0; pointer-events: none; background: radial-gradient(70% 85% at 21% 55%, transparent 45%, rgba(0, 0, 0, .6)); transition: opacity 2s; }
+  body.blackout .vignette { opacity: 0; }
+  .alarm { position: fixed; inset: 0; pointer-events: none; opacity: 0; box-shadow: inset 0 0 14vh rgba(239, 77, 77, .5); transition: opacity var(--t-tone) var(--slow); }
+  body[data-state="outage"] .alarm { opacity: 1; animation: breathe 5s ease-in-out infinite; }
+  @keyframes breathe { 0%, 100% { opacity: .35; } 50% { opacity: 1; } }
+
+  /* --- «остров» статуса */
+  .island {
+    position: fixed; left: 2.2vw; top: 3.4vh; z-index: 3; height: 3.1rem; width: 12rem; overflow: hidden;
+    border-radius: 1.55rem; background: rgba(0, 0, 0, .62); border: 1px solid var(--glass-line);
+    transition: width 1.3s var(--soft), border-color var(--t-tone), box-shadow var(--t-tone);
+  }
+  .island-in { display: inline-flex; align-items: center; gap: .8rem; height: 100%; padding: 0 1.3rem; white-space: nowrap; font-weight: 650; font-size: 1.15rem; }
+  .dot { width: .7rem; height: .7rem; border-radius: 50%; background: var(--ink-3); flex: none; transition: background var(--t-tone); }
+  [data-state="ok"] .dot { background: var(--good); animation: ping 3.6s ease-out infinite; }
+  [data-state="outage"] .dot { background: var(--crit); animation: glow 2.6s ease-in-out infinite; }
+  [data-state="stale"] .dot { background: var(--warn); }
+  [data-state="outage"] .island { border-color: var(--crit); box-shadow: 0 0 3rem rgba(239, 77, 77, .45); }
+  [data-state="stale"] .island { border-color: var(--warn); }
+  @keyframes ping { 0% { box-shadow: 0 0 0 0 rgba(43, 209, 90, .6); } 60%, 100% { box-shadow: 0 0 0 .7rem rgba(43, 209, 90, 0); } }
+  @keyframes glow { 0%, 100% { opacity: .5; } 50% { opacity: 1; box-shadow: 0 0 0 .4rem rgba(239, 77, 77, .3); } }
+  .clock { position: fixed; left: 2.4vw; bottom: 3.4vh; z-index: 3; color: var(--ink-2); font-size: 1rem; text-shadow: 0 1px 8px #000; }
+  .clock b { display: block; color: var(--ink); font-size: 2.6rem; font-weight: 300; letter-spacing: -.02em; line-height: 1.05; }
+
+  /* --- подписи, привязанные к объектам 3D-сцены */
+  .chip {
+    position: fixed; left: 0; top: 0; z-index: 2; transform: translate(-50%, -100%); pointer-events: none;
+    padding: .3rem .65rem .35rem; border-radius: .7rem; text-align: center; white-space: nowrap; opacity: .92;
+    background: var(--glass); border: 1px solid var(--glass-line); border-top: 2px solid var(--c);
+    transition: opacity var(--t-tone);
+  }
+  .chip::after { content: ""; position: absolute; left: 50%; top: 100%; width: 1px; height: 1.6rem; background: linear-gradient(var(--c), transparent); }
+  .chip .k { color: var(--ink-2); font-size: .6rem; letter-spacing: .06em; text-transform: uppercase; }
+  .chip .v { display: flex; justify-content: center; align-items: flex-end; font-size: 1.15rem; font-weight: 700; margin-top: .1rem; }
+  .chip.off { opacity: .45; }
+  small { font-size: .45em; color: var(--ink-3); font-weight: 500; margin-left: .35em; padding-bottom: .16em; }
+
+  /* --- панель со свайпом экранов */
+  .deck {
+    position: fixed; right: 1.6vw; top: 3.4vh; bottom: 3.4vh; width: 58vw; z-index: 3; overflow: hidden;
+    border-radius: 1.8rem; background: var(--glass); border: 1px solid var(--glass-line);
+    box-shadow: 0 2rem 5rem rgba(0, 0, 0, .45), inset 0 1px 0 rgba(255, 255, 255, .08);
+    transition: border-color var(--t-tone), background var(--t-tone);
+  }
+  body[data-state="outage"] .deck { border-color: rgba(239, 77, 77, .55); background: rgba(38, 13, 16, .84); }
+  /* блик, следующий за пальцем */
+  .deck::before { content: ""; position: absolute; inset: 0; pointer-events: none; opacity: var(--lens, 0); transition: opacity .8s;
+    background: radial-gradient(18rem circle at var(--lx, 50%) var(--ly, 30%), rgba(255, 255, 255, .11), transparent 70%); }
+  .track { display: flex; height: 100%; zoom: 1.24; overflow-x: auto; overflow-y: hidden; scroll-snap-type: x mandatory; scrollbar-width: none; touch-action: pan-x; overscroll-behavior-x: contain; -webkit-overflow-scrolling: touch; }
+  .track::-webkit-scrollbar { display: none; }
+  .page { flex: 0 0 100%; width: 100%; height: 100%; padding: 1.5rem 1.7rem 4.5rem; display: flex; flex-direction: column; gap: 1rem; scroll-snap-align: start; scroll-snap-stop: always; }
+  .title { display: flex; justify-content: space-between; align-items: baseline; }
+  .title h2 { margin: 0; font-size: 1.05rem; font-weight: 600; color: var(--ink-2); letter-spacing: .08em; text-transform: uppercase; }
+  .title span { color: var(--ink-3); font-size: .85rem; }
+  .eyebrow { color: var(--ink-3); font-size: .78rem; letter-spacing: .07em; text-transform: uppercase; }
+  /* нижние вкладки: индикатор едет вместе с пальцем */
+  .tabs { position: absolute; left: .55rem; right: .55rem; bottom: .5rem; height: 3.5rem; display: grid; grid-template-columns: repeat(7, 1fr); z-index: 2; border-radius: 1.35rem; background: rgba(255, 255, 255, .05); border: 1px solid var(--glass-line); }
+  .tab-pill { position: absolute; left: 0; top: .28rem; bottom: .28rem; width: calc(100% / 7); padding: 0 .22rem; pointer-events: none; will-change: transform; }
+  .tab-pill::before { content: ""; display: block; height: 100%; border-radius: 1.1rem; background: rgba(255, 255, 255, .14); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .16); }
+  .tabs button { position: relative; appearance: none; border: 0; background: none; padding: 0; color: var(--ink-3); font: inherit; display: flex; flex-direction: column; align-items: center; justify-content: center; transition: color .4s; -webkit-tap-highlight-color: transparent; }
+  .tabs button svg { width: 1.55rem; height: 1.55rem; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; transition: transform .5s cubic-bezier(.32, 1.4, .45, 1); }
+  /* подпись есть только у активной вкладки: у остальных — одна иконка, поэтому ничего не теснится */
+  .tabs button span { font-size: .66rem; font-weight: 600; white-space: nowrap; max-height: 0; opacity: 0; overflow: hidden; transition: max-height .45s var(--soft), opacity .35s, margin .45s var(--soft); }
+  .tabs button.on { color: var(--ink); } .tabs button.on svg { transform: scale(.88); }
+  .tabs button.on span { max-height: 1rem; opacity: 1; margin-top: .12rem; overflow: visible; }
+  .tabs button i { position: absolute; top: .5rem; left: calc(50% + .5rem); width: .45rem; height: .45rem; border-radius: 50%; background: var(--crit); opacity: 0; transition: opacity .5s; }
+  .tabs button.alert i { opacity: 1; }
+  /* экраны при листании слегка уходят вглубь */
+  .page { opacity: calc(1 - var(--d, 0) * .65); transform: scale(calc(1 - var(--d, 0) * .07)); transform-origin: 50% 40%; }
+
+  /* катящиеся цифры */
+  .roll { display: inline-flex; align-items: flex-end; line-height: 1; }
+  .roll .d { display: inline-block; height: 1em; line-height: 1; white-space: pre; }
+  .roll .d.num { overflow: hidden; }
+  .roll .strip { display: flex; flex-direction: column; transition: transform var(--t-roll) var(--slow); }
+  .roll .strip span { height: 1em; line-height: 1; }
+
+  /* --- экран «Сейчас» */
+  .now { flex: 1; display: grid; grid-template-columns: auto 1fr; gap: 1.6rem; align-items: center; }
+  .ring { position: relative; width: 12.5rem; height: 12.5rem; }
+  .ring svg { width: 100%; height: 100%; transform: rotate(-90deg); overflow: visible; }
+  .ring circle { fill: none; stroke-width: 9; }
+  .ring .trk { stroke: rgba(255, 255, 255, .1); }
+  .ring .arc { stroke: var(--bat); stroke-linecap: round; stroke-dasharray: 327; stroke-dashoffset: 327; filter: drop-shadow(0 0 6px currentColor); color: var(--bat); transition: stroke-dashoffset var(--t-fill) var(--soft), stroke var(--t-tone), color var(--t-tone); }
+  .ring .in { position: absolute; inset: 0; display: grid; place-content: center; text-align: center; }
+  .soc { display: flex; justify-content: center; align-items: flex-end; font-size: 4rem; font-weight: 700; letter-spacing: -.03em; }
+  .soc small { font-size: 1.3rem; }
+  .ring .cap { color: var(--ink-2); font-size: .9rem; margin-top: .3rem; }
+  .rows { display: grid; gap: .9rem; }
+  body.has-pv .rows { gap: .55rem; } body.has-pv .row i { height: 1.9rem; }   /* четыре строки вместо трёх */
+  .row.off .v, .row.off .k { opacity: .5; }
+  .row { display: grid; grid-template-columns: .32rem 1fr auto; gap: .9rem; align-items: center; transition: opacity var(--t-tone); }
+  .row i { width: .32rem; height: 2.2rem; border-radius: .16rem; box-shadow: 0 0 .8rem var(--c); background: var(--c); }
+  .row .k { color: var(--ink-2); font-size: 1rem; }
+  .row .k em { display: block; font-style: normal; color: var(--ink-3); font-size: .8rem; }
+  .row .v { display: flex; align-items: flex-end; font-size: 2rem; font-weight: 700; }
+  .row.off { opacity: .45; }
+  .band { display: flex; justify-content: space-between; align-items: center; gap: 1rem; padding: .8rem 1.1rem; border-radius: 1rem; background: rgba(255, 255, 255, .06); border: 1px solid var(--glass-line); }
+  .band b { font-size: 1.5rem; font-weight: 700; white-space: nowrap; }
+  .band b small { font-size: .8rem; }
+  .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; }
+
+  /* --- экран «Автономия» */
+  .hero { display: flex; justify-content: space-between; align-items: flex-end; gap: .4rem 1rem; flex-wrap: wrap; }
+  .left { display: flex; align-items: flex-end; font-size: 4.3rem; font-weight: 700; letter-spacing: -.03em; line-height: .95; color: var(--bat); white-space: nowrap; transition: color var(--t-tone); }
+  .left.use { color: var(--warn); } .left.low { color: var(--crit); }
+  .until { text-align: right; color: var(--ink-2); font-size: .95rem; white-space: nowrap; }
+  .until b { display: block; color: var(--ink); font-size: 1.6rem; font-weight: 650; }
+  .level { position: relative; height: 1rem; border-radius: .5rem; background: rgba(0, 0, 0, .45); overflow: hidden; }
+  .level i { position: absolute; left: 0; top: 0; bottom: 0; width: 0; border-radius: .5rem; background: var(--bat); transition: width var(--t-fill) var(--soft), background var(--t-tone); }
+  .level i::after { content: ""; position: absolute; inset: 0; background: linear-gradient(90deg, transparent, rgba(255, 255, 255, .4), transparent); animation: drain 4.5s linear infinite; }
+  .level u { position: absolute; top: 0; bottom: 0; width: 2px; background: #fff; opacity: .8; }
+  .level-cap { display: flex; justify-content: space-between; color: var(--ink-3); font-size: .85rem; margin-top: .4rem; }
+  .level-cap b { color: var(--ink); }
+  @keyframes drain { from { transform: translateX(60%); } to { transform: translateX(-60%); } }
+  .tiles { display: grid; grid-template-columns: 1fr 1fr; gap: .9rem; }
+  .tile { padding: .8rem 1.1rem .9rem; border-radius: 1.1rem; background: rgba(255, 255, 255, .06); border: 1px solid var(--glass-line); min-width: 0; }
+  .tile .v { display: flex; align-items: flex-end; font-size: 2.3rem; font-weight: 700; margin-top: .35rem; white-space: nowrap; }
+  .tile .s { color: var(--ink-3); font-size: .8rem; margin-top: .2rem; }
+  /* с солнечными панелями плиток шесть: делаем их компактными строками, чтобы график остался на экране */
+  body.has-pv .tiles { gap: .5rem; }
+  body.has-pv .tile { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: .5rem; padding: .5rem .8rem; }
+  body.has-pv .tile .eyebrow { font-size: .64rem; line-height: 1.25; } body.has-pv .tile .v { font-size: 1.45rem; margin: 0; } body.has-pv .tile .s { display: none; }
+  body.has-pv #tilePv:has(+ #tileExport[hidden]) { grid-column: span 2; }
+  .bstats { display: grid; grid-template-columns: repeat(3, 1fr); padding: .1rem 0; }
+  .bstats > div + div { border-left: 1px solid var(--glass-line); padding-left: 1rem; }
+  .bstats b { display: block; font-size: 1.35rem; font-weight: 700; margin-top: .15rem; white-space: nowrap; }
+  .grow { flex: 1; display: flex; flex-direction: column; justify-content: space-around; gap: 1rem; min-height: 0; }
+
+  /* --- график */
+  .chart { position: relative; flex: 1; min-height: 0; }
+  .chart svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .chart .gl { stroke: rgba(255, 255, 255, .08); stroke-width: 1; vector-effect: non-scaling-stroke; }
+  .chart path { fill: none; stroke-width: 2; vector-effect: non-scaling-stroke; stroke-linejoin: round; }
+  .chart .area { stroke: none; opacity: .18; }
+  .chart .ob { fill: var(--crit); opacity: .28; }
+  .legend { display: flex; gap: 1.2rem; color: var(--ink-2); font-size: .82rem; flex-wrap: wrap; }
+  .legend i { display: inline-block; width: 1rem; height: .2rem; border-radius: .1rem; margin-right: .45rem; vertical-align: middle; }
+  .axis { display: flex; justify-content: space-between; color: var(--ink-3); font-size: .75rem; }
+
+  /* --- показатели */
+  .meters { flex: 1; display: grid; grid-template-columns: 1fr 1fr; gap: .9rem; align-content: center; }
+  .meter { padding: .9rem 1.1rem; border-radius: 1.1rem; background: rgba(255, 255, 255, .06); border: 1px solid var(--glass-line); transition: border-color var(--t-tone); }
+  .meter .v { font-size: 2.1rem; font-weight: 700; margin: .35rem 0 .6rem; }
+  .bar { height: .4rem; border-radius: .2rem; background: rgba(0, 0, 0, .45); overflow: hidden; }
+  .bar i { display: block; height: 100%; width: 0; border-radius: .2rem; background: var(--good); transition: width var(--t-fill) var(--soft), background var(--t-tone); }
+  .meter .s { color: var(--ink-3); font-size: .78rem; margin-top: .5rem; }
+  .meter[data-s="warn"] { border-color: rgba(250, 178, 25, .6); } .meter[data-s="warn"] .bar i { background: var(--warn); }
+  .meter[data-s="crit"] { border-color: var(--crit); } .meter[data-s="crit"] .bar i { background: var(--crit); }
+
+  /* --- отключения */
+  .ostats { display: grid; grid-template-columns: repeat(3, 1fr); gap: .9rem; }
+  .ostats .v { font-size: 1.25rem; font-weight: 650; margin-top: .3rem; }
+  .ostats .s { color: var(--ink-3); font-size: .8rem; }
+  /* график плановых отключений на сегодня: красные участки на шкале суток */
+  .plan { display: grid; gap: .35rem; }
+  .plan-head { display: flex; justify-content: space-between; align-items: baseline; gap: 1rem; font-size: .9rem; color: var(--ink-2); }
+  .plan-bar { position: relative; height: .9rem; border-radius: .45rem; background: rgba(255, 255, 255, .08); overflow: hidden; }
+  .plan-bar b { position: absolute; top: 0; bottom: 0; background: var(--crit); opacity: .85; }
+  .plan-bar .now { position: absolute; top: -.1rem; bottom: -.1rem; width: 2px; background: #fff; z-index: 1; }
+  .plan-next { font-size: .85rem; color: var(--ink-3); }
+  /* ===== экран «Стоимость» ===== */
+  .cost-sum { display: flex; align-items: flex-end; font-size: 4rem; font-weight: 700; letter-spacing: -.03em; line-height: 1; margin: .3rem 0 .8rem; }
+  .cost-sum small { font-size: 1.3rem; }
+  .formula { display: flex; align-items: stretch; gap: .5rem; }
+  .formula .f { flex: 1; min-width: 0; padding: .55rem .6rem .6rem; border-radius: .9rem; text-align: center; background: rgba(255, 255, 255, .06); border: 1px solid var(--glass-line); }
+  .formula .f b { display: block; font-size: 1.15rem; font-weight: 700; white-space: nowrap; }
+  html[lang=uk] .formula .f b { font-size: .95rem; }   /* «кВт·год» длиннее, чем «кВт·ч» */
+  .formula .f span { display: block; margin-top: .15rem; color: var(--ink-3); font-size: .68rem; white-space: nowrap; }
+  .formula .f.res { background: rgba(75, 151, 240, .16); border-color: rgba(75, 151, 240, .55); }
+  .formula i { align-self: center; font-style: normal; font-size: 1.3rem; font-weight: 300; color: var(--ink-3); }
+  .cost-month em { display: block; font-style: normal; color: var(--ink-3); font-size: .78rem; margin-top: .15rem; }
+  .cost-month b { display: flex; align-items: flex-end; }
+  .cost-limit { display: grid; gap: .4rem; }
+  .cl-head { display: flex; justify-content: space-between; align-items: baseline; gap: 1rem; font-size: .85rem; color: var(--ink-2); }
+  .cl-note { color: var(--ink-3); font-size: .78rem; line-height: 1.35; }
+  .cost-days { flex: 1; min-height: 3.5rem; margin-top: -.5rem; display: flex; align-items: flex-end; gap: .3rem; }
+  .cost-days .cd { flex: 1; height: 100%; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; gap: .2rem; min-width: 0; }
+  .cost-days .cd b { width: 100%; max-width: 1.6rem; border-radius: .3rem .3rem .1rem .1rem; background: rgba(75, 151, 240, .45); min-height: 2px; transition: height var(--t-fill) var(--soft); }
+  .cost-days .cd.today b { background: var(--grid); box-shadow: 0 0 .8rem rgba(75, 151, 240, .6); }
+  .cost-days .cd em { font-style: normal; font-size: .62rem; color: var(--ink-2); white-space: nowrap; }
+  .cost-days .cd span { font-size: .6rem; color: var(--ink-3); }
+  .olist { flex: 1; min-height: 0; overflow: hidden; display: grid; gap: .6rem; align-content: start; list-style: none; margin: 0; padding: 0; }
+  .olist li { display: flex; justify-content: space-between; gap: 1rem; padding: .65rem 1rem; border-radius: .9rem; background: rgba(255, 255, 255, .06); border: 1px solid var(--glass-line); border-left: 3px solid var(--crit); animation: stack 1.2s var(--soft) both; animation-delay: calc(var(--i) * .15s); }
+  .olist b { font-weight: 650; } .olist span { color: var(--ink-3); font-size: .85rem; }
+  .empty { flex: 1; display: grid; place-items: center; color: var(--ink-3); text-align: center; }
+  @keyframes stack { from { opacity: 0; transform: translateY(-1rem) scale(.96); } }
+
+  /* световая полоса по панели в момент события */
+  .sweep { position: absolute; top: 0; bottom: 0; left: -60%; width: 50%; pointer-events: none; opacity: 0; background: linear-gradient(100deg, transparent, var(--sw, rgba(239, 77, 77, .3)), transparent); }
+  .sweep.go { animation: sweep 3s var(--slow) 1; }
+  @keyframes sweep { 0% { left: -60%; opacity: 0; } 15%, 85% { opacity: 1; } 100% { left: 110%; opacity: 0; } }
+
+  /* защита OLED от выгорания: неподвижные элементы очень медленно дрейфуют на несколько пикселей */
+  .island, .clock, .deck { translate: var(--sx, 0px) var(--sy, 0px); transition-property: translate, width, border-color, box-shadow, background; transition-duration: 55s, 1.3s, 1.6s, 1.6s, 1.6s; transition-timing-function: linear, var(--soft), ease, ease, ease; }
+  /* ===== режим отключения сети: панель уезжает, появляется отдельный интерфейс ===== */
+  .deck { transition: translate 55s linear, transform 2s var(--slow), opacity 2s var(--slow), border-color 1.6s, background 1.6s; }
+  body.blackout .deck { transform: translateX(115%); opacity: 0; pointer-events: none; }
+  body.blackout .island, body.blackout .clock, body.blackout #cGrid { opacity: 0; }
+  .island, .clock { transition-property: translate, width, border-color, box-shadow, opacity; transition-duration: 55s, 1.3s, 1.6s, 1.6s, 1.6s; }
+  .hud {
+    position: fixed; inset: 0; z-index: 4; pointer-events: none; opacity: 0; color: #ffe9c2;
+    font-family: "sans-serif-condensed", "Roboto Condensed", "Arial Narrow", system-ui, sans-serif;
+    transition: opacity 2.2s var(--slow); translate: var(--sx, 0px) var(--sy, 0px);
+  }
+  body.blackout .hud { opacity: 1; }
+  .hud::before { content: ""; position: absolute; inset: 0; background: linear-gradient(90deg, transparent 30%, rgba(0, 0, 0, .78) 62%), repeating-linear-gradient(0deg, rgba(255, 255, 255, .025) 0 1px, transparent 1px 4px); }
+  .hud > * { position: absolute; transform: translateY(1.6rem); opacity: 0; transition: transform 2.2s var(--soft), opacity 2.2s var(--soft); }
+  body.blackout .hud > * { transform: none; opacity: 1; }
+  body.blackout .hud > :nth-child(2) { transition-delay: .35s; } body.blackout .hud > :nth-child(3) { transition-delay: .7s; }
+  body.blackout .hud > :nth-child(4) { transition-delay: 1.05s; } body.blackout .hud > :nth-child(5) { transition-delay: 1.4s; }
+  .h-top { left: 3vw; top: 5vh; }
+  .h-flag { display: flex; align-items: center; gap: .9rem; font-size: 1.7rem; font-weight: 800; letter-spacing: .16em; text-transform: uppercase; color: #ff5a4f; }
+  .h-flag i { width: .95rem; height: .95rem; border-radius: 50%; background: #ff5a4f; animation: glow 2.6s ease-in-out infinite; }
+  .h-since { margin-top: .5rem; font-size: 1.05rem; color: #c9b89a; letter-spacing: .04em; }
+  .h-stripe { margin-top: .9rem; width: 17rem; height: .5rem; background: repeating-linear-gradient(-45deg, #ffb020 0 .7rem, transparent .7rem 1.4rem); opacity: .75; }
+  .h-clock { right: 3vw; top: 5vh; text-align: right; font-size: 2.6rem; font-weight: 300; color: #fff; line-height: 1; }
+  .h-clock span { display: block; font-size: .9rem; color: #c9b89a; letter-spacing: .06em; text-transform: uppercase; margin-top: .4rem; }
+  .h-main { right: 3vw; top: 19vh; width: 52vw; text-align: right; }
+  .h-main .eyebrow { color: #c9b89a; font-size: 1rem; letter-spacing: .22em; }
+  .h-time { display: flex; justify-content: flex-end; align-items: flex-end; font-size: 8.4rem; font-weight: 800; letter-spacing: -.02em; line-height: 1; margin: .5rem 0 .4rem; color: #ffb020; white-space: nowrap; transition: color var(--t-tone); }
+  .h-time.low { color: #ff5a4f; }
+  .h-until { font-size: 1.35rem; color: #fff; } .h-until b { font-weight: 700; color: #ffb020; }
+  .h-stats { right: 3vw; top: 57vh; width: 52vw; display: grid; grid-template-columns: repeat(3, 1fr); gap: 0; text-align: right; }
+  .h-stats > div { padding: .3rem 0 .3rem 1.2rem; border-right: 1px solid rgba(255, 233, 194, .22); padding-right: 1.4rem; }
+  .h-stats > div:last-child { border-right: 0; padding-right: 0; }
+  .h-stats .k { font-size: .85rem; letter-spacing: .16em; color: #c9b89a; text-transform: uppercase; }
+  .h-stats .v { display: flex; justify-content: flex-end; align-items: flex-end; font-size: 2.6rem; font-weight: 700; color: #fff; margin-top: .3rem; white-space: nowrap; }
+  .h-stats .s { font-size: .82rem; color: #a8987c; margin-top: .2rem; }
+  .h-gauge { left: 3vw; right: 3vw; bottom: 5vh; display: grid; grid-template-columns: auto 1fr auto; gap: 1.4rem; align-items: center; }
+  .h-soc { display: flex; align-items: flex-end; font-size: 3.4rem; font-weight: 800; color: #fff; line-height: 1; }
+  .h-soc small { font-size: 1.2rem; color: #c9b89a; }
+  .h-soc-k { font-size: .8rem; letter-spacing: .2em; text-transform: uppercase; color: #c9b89a; margin-bottom: .3rem; }
+  .segs { display: flex; gap: .28rem; height: 2.3rem; }
+  .segs i { flex: 1; border-radius: .2rem; background: rgba(255, 233, 194, .1); transition: background 1.8s var(--slow), box-shadow 1.8s var(--slow); }
+  .segs i.on { background: var(--sc, #ffb020); box-shadow: 0 0 .9rem var(--sc, #ffb020); }
+  .segs i.min { background: repeating-linear-gradient(-45deg, rgba(255, 90, 79, .55) 0 .22rem, transparent .22rem .44rem); box-shadow: none; }
+  .segs i.last { animation: breathe 2.8s ease-in-out infinite; }
+  .h-tip { text-align: right; font-size: .95rem; color: #c9b89a; max-width: 15rem; line-height: 1.35; } .h-tip b { color: #fff; font-weight: 700; display: block; font-size: 1.25rem; }
+  @media (min-aspect-ratio: 23/10) { .h-stats .s { display: none; } .h-main { top: 15vh; } .h-time { font-size: 7.2rem; } }
+
+  /* ===== вертикальная раскладка (телефон в руке): дом сверху, панель снизу ===== */
+  @media (orientation: portrait) {
+    html { font-size: clamp(10px, 3.6vw, 20px); }
+    .island { left: 4vw; top: calc(var(--sat) + 1.4vh); }
+    .clock { display: none; }
+    .deck { left: 3vw; right: 3vw; width: auto; top: min(45vh, calc(100vh - var(--sab) - 1.6vh - 28rem)); bottom: calc(var(--sab) + 1.6vh); }
+    .vignette { background: linear-gradient(transparent 38%, rgba(0, 0, 0, .35) 50%); }
+    body:not(.rich) .deck { background: rgba(9, 11, 20, .97); }
+    .chip { display: none; }   /* на узком экране подписи над домом только мешают: все цифры есть в панели ниже */
+    .page { padding: 1.2rem 1.3rem 2.5rem; gap: .75rem; }
+    .now { gap: 1.1rem; } .ring { width: 9.6rem; height: 9.6rem; } .soc { font-size: 3.1rem; } .soc small { font-size: 1rem; }
+    .rows { gap: .7rem; } .row .v { font-size: 1.6rem; } .row { gap: .6rem; }
+    .band { padding: .65rem .95rem; } .band b { font-size: 1.2rem; } .pair { gap: .7rem; } .pair .band { flex-direction: column; align-items: flex-start; gap: .2rem; }
+    .left { font-size: 3.4rem; } .until b { font-size: 1.35rem; }
+    .tile .v { font-size: 1.9rem; } .meter .v { font-size: 1.7rem; } .ostats .v { font-size: 1.05rem; }
+    .hud::before { background: linear-gradient(transparent 26%, rgba(0, 0, 0, .84) 43%), repeating-linear-gradient(0deg, rgba(255, 255, 255, .025) 0 1px, transparent 1px 4px); }
+    .h-top { left: 5vw; top: calc(var(--sat) + 1.6vh); } .h-flag { font-size: 1.4rem; } .h-stripe { width: 13rem; }
+    .h-clock { display: none; }
+    body.blackout .chip { opacity: 0; }   /* в аварийном режиме все цифры есть ниже, подписи только мешают шапке */
+    .h-main { left: 5vw; right: 5vw; width: auto; top: 42vh; text-align: left; } .h-time { justify-content: flex-start; font-size: 3.9rem; } .h-until { font-size: 1.15rem; }
+    .h-stats { left: 5vw; right: 5vw; width: auto; top: 62vh; text-align: left; }
+    .h-stats > div { padding: .2rem .6rem .2rem 0; } .h-stats > div + div { padding-left: .7rem; }
+    .h-stats .v { justify-content: flex-start; font-size: 1.9rem; } .h-stats .k { font-size: .68rem; letter-spacing: .08em; } .h-stats .s { font-size: .7rem; }
+    .h-gauge { left: 5vw; right: 5vw; bottom: calc(var(--sab) + 2.4vh); grid-template-columns: auto 1fr; gap: 1rem; } .h-tip { display: none; } .segs { height: 1.9rem; gap: .18rem; } .h-soc { font-size: 2.6rem; }
+  }
+  @media (orientation: portrait), (max-height: 480px) {
+    /* на телефоне вместо панели вкладок — маленькие точки, как в системных приложениях iOS: листают пальцем */
+    .tabs { left: 0; right: 0; bottom: .75rem; height: .5rem; display: flex; justify-content: center; align-items: center; gap: .45rem; background: none; border: 0; border-radius: 0; }
+    .tab-pill, .tabs button svg, .tabs button span { display: none; }
+    .tabs button { flex: none; width: .42rem; height: .42rem; border-radius: 1rem; background: rgba(255, 255, 255, .28); transition: width .45s var(--soft), background .45s; }
+    .tabs button::after { content: ""; position: absolute; inset: -.8rem -.2rem; }   /* область нажатия больше самой точки */
+    .tabs button.on { width: 1.25rem; background: rgba(255, 255, 255, .92); }
+    .tabs button i { top: -.28rem; left: auto; right: -.2rem; width: .34rem; height: .34rem; }
+  }
+  @media (orientation: landscape) and (max-height: 480px) {
+    .page { padding: 1.1rem 1.4rem 2.3rem; gap: .7rem; }
+    .tile { padding: .55rem .9rem .6rem; } .tile .v { font-size: 1.8rem; margin-top: .15rem; } .tiles { gap: .6rem; }
+    .meter { padding: .6rem .9rem; } .meter .v { font-size: 1.7rem; margin: .2rem 0 .4rem; } .meters { gap: .6rem; }
+    .ring { width: 10.5rem; height: 10.5rem; } .soc { font-size: 3.4rem; } .rows { gap: .6rem; } .band { padding: .55rem 1rem; }
+  }
+  @media (orientation: landscape) { .island { left: max(2.2vw, var(--sal)); } .deck { right: max(1.6vw, var(--sar)); } .clock { left: max(2.4vw, var(--sal)); } }
+  /* ===== имитация Dynamic Island (iPhone с вырезом-«островом», приложение с экрана «Домой», книжная ориентация) ===== */
+  .di-bar, .di-more { display: none; }
+  body.di .island-in { display: none; }
+  body.di .island {
+    --di: cubic-bezier(.32, 1.28, .45, 1);
+    left: 50%; top: calc(var(--sat) + 6px); translate: -50% 0; width: 15.5rem; height: 2.5rem; border-radius: 1.25rem;
+    background: #000; border: 0; box-shadow: none; opacity: 1 !important; z-index: 6;
+    transition: width .8s var(--di), height .8s var(--di), border-radius .8s var(--di), box-shadow 1.2s;
+  }
+  body.di .island.open { width: 94vw; height: 8.3rem; border-radius: 2.2rem; box-shadow: 0 1.2rem 3rem rgba(0, 0, 0, .55); }
+  body.di[data-state="outage"] .island { box-shadow: 0 0 2rem rgba(239, 77, 77, .5); }
+  body.di .di-bar { display: grid; grid-template-columns: 1fr auto; align-items: center; height: 2.5rem; font-size: .95rem; font-weight: 650; white-space: nowrap; }
+  body.di .di-bar > div:nth-child(2) { display: none; }
+  .di-lead { display: flex; align-items: center; gap: .55rem; padding-left: 1rem; }
+  .di-lead .dot { width: 8px; height: 8px; }
+  .di-trail { justify-self: end; padding-right: 1.05rem; color: var(--bat); transition: color var(--t-tone); }
+  body.di[data-state="outage"] .di-lead { color: #ff6a5f; } body.di[data-state="outage"] .di-trail { color: #ffb020; }
+  body.di[data-state="stale"] .di-trail { color: var(--warn); }
+  body.di .di-more { display: block; padding: .5rem 1.3rem 1rem; opacity: 0; transform: translateY(-.5rem) scale(.96); transition: opacity .35s, transform .6s var(--di); }
+  body.di .island.open .di-more { opacity: 1; transform: none; transition-delay: .22s; }
+  .di-title { font-size: 1.25rem; font-weight: 700; } .di-sub { color: var(--ink-2); font-size: .9rem; margin-top: .25rem; line-height: 1.35; }
+  .di-level { height: .4rem; border-radius: .2rem; background: rgba(255, 255, 255, .14); margin-top: .7rem; overflow: hidden; }
+  .di-level i { display: block; height: 100%; width: 0; border-radius: .2rem; background: var(--bat); transition: width var(--t-fill) var(--soft), background var(--t-tone); }
+  body.di .h-top { top: calc(var(--sat) + 3.6rem); }   /* шапка аварийного режима — ниже «острова» */
+  /* ===== «богатый» режим: матовое стекло поверх 3D и плавное появление ===== */
+  body.rich .deck { background: rgba(10, 13, 23, .68); backdrop-filter: blur(30px) saturate(1.7); -webkit-backdrop-filter: blur(30px) saturate(1.7); box-shadow: 0 2rem 5rem rgba(0, 0, 0, .5), inset 0 1px 0 rgba(255, 255, 255, .12); animation: deckIn 1.5s cubic-bezier(.22, 1, .36, 1) .35s both; }
+  body.rich[data-state="outage"] .deck { background: rgba(40, 12, 15, .6); }
+  body.rich .island { background: rgba(0, 0, 0, .5); backdrop-filter: blur(22px) saturate(1.6); -webkit-backdrop-filter: blur(22px) saturate(1.6); animation: islandIn 1.2s cubic-bezier(.32, 1.28, .45, 1) .9s both; }
+  body.rich.di .island { background: #000; }
+  body.rich .chip { background: rgba(14, 17, 27, .5); backdrop-filter: blur(14px) saturate(1.5); -webkit-backdrop-filter: blur(14px) saturate(1.5); }
+  body.rich .tile, body.rich .meter, body.rich .band, body.rich .olist li { background: rgba(255, 255, 255, .055); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .07); }
+  @keyframes deckIn { from { opacity: 0; transform: translateY(12vh) scale(.96); } }
+  @keyframes islandIn { from { opacity: 0; transform: translateY(-3rem) scale(.8); } }
+  body.still *, body.still *::before, body.still *::after { transition: none !important; animation: none !important; }
+  body.nogl .deck { width: 96vw; right: 2vw; } body.nogl .chip, body.nogl .clock { display: none; }
+</style>
+</head>
+<body data-state="loading">
+<canvas id="gl"></canvas>
+<div class="vignette"></div>
+<div class="alarm"></div>
+
+<div class="island" id="island">
+  <div class="island-in" id="islandIn"><span class="dot"></span><span id="islandText" data-i18n="island.loading"></span></div>
+  <!-- вид «вокруг Dynamic Island»: слева и справа от выреза — коротко, ниже — подробности -->
+  <div class="di-bar"><div class="di-lead"><span class="dot"></span><span id="diLead">—</span></div><div></div><div class="di-trail" id="diTrail">—</div></div>
+  <div class="di-more">
+    <div class="di-title" id="diTitle">—</div>
+    <div class="di-sub" id="diSub"></div>
+    <div class="di-level"><i id="diLvl"></i></div>
+  </div>
+</div>
+<div class="clock"><b id="clock">--:--</b><span id="clockSub"></span></div>
+
+<div class="chip" id="cGrid" style="--c:var(--grid)"><div class="k" data-i18n="common.grid"></div><div class="v"><span class="roll" id="cGridV"></span><small data-i18n="unit.w"></small></div></div>
+<div class="chip" id="cHome" style="--c:var(--load)"><div class="k" data-i18n="chip.home"></div><div class="v"><span class="roll" id="cHomeV"></span><small data-i18n="unit.w"></small></div></div>
+<div class="chip" id="cPv" style="--c:var(--pv)" hidden><div class="k" data-i18n="common.solar"></div><div class="v"><span class="roll" id="cPvV"></span><small data-i18n="unit.w"></small></div></div>
+<div class="chip" id="cBat" style="--c:var(--bat)"><div class="k" id="cBatK" data-i18n="common.battery"></div><div class="v"><span class="roll" id="cBatV"></span><small>%</small></div></div>
+
+<div class="hud" id="hud">
+  <div class="h-top">
+    <div class="h-flag"><i></i><span data-i18n="hud.flag"></span></div>
+    <div class="h-since" id="hSince" data-i18n="common.onBattery"></div>
+    <div class="h-stripe"></div>
+  </div>
+  <div class="h-clock"><b id="hClock" style="font-weight:300">--:--</b><span data-i18n="common.onBattery"></span></div>
+  <div class="h-main">
+    <div class="eyebrow" data-i18n="auto.lastsFor"></div>
+    <div class="h-time" id="hTime"><span class="roll" id="hLeft"></span></div>
+    <div class="h-until" id="hUntil"></div>
+  </div>
+  <div class="h-stats">
+    <div><div class="k" data-i18n="common.consumption"></div><div class="v"><span class="roll" id="hLoad"></span><small data-i18n="unit.w"></small></div><div class="s" data-i18n="hud.load.sub"></div></div>
+    <div><div class="k" data-i18n="hud.rate"></div><div class="v"><span class="roll" id="hRate"></span><small data-i18n="unit.pctPerHour"></small></div><div class="s" id="hRateS"></div></div>
+    <div><div class="k" data-i18n="common.used"></div><div class="v"><span class="roll" id="hUsed"></span><small>%</small></div><div class="s" id="hUsedS"></div></div>
+  </div>
+  <div class="h-gauge">
+    <div><div class="h-soc-k" data-i18n="common.battery"></div><div class="h-soc"><span class="roll" id="hSoc"></span><small>%</small></div></div>
+    <div class="segs" id="segs"></div>
+    <div class="h-tip" id="hTip"></div>
+  </div>
+</div>
+
+<aside class="deck" id="deck">
+  <div class="track" id="track">
+
+    <section class="page">
+      <div class="title"><h2 data-i18n="now.title"></h2><span id="srcNote"></span></div>
+      <div class="now">
+        <div class="ring">
+          <svg viewBox="0 0 120 120"><circle class="trk" cx="60" cy="60" r="52"/><circle class="arc" id="arc" cx="60" cy="60" r="52"/></svg>
+          <div class="in"><div class="soc"><span class="roll" id="soc"></span><small>%</small></div><div class="cap" id="batCap" data-i18n="common.battery"></div></div>
+        </div>
+        <div class="rows">
+          <div class="row" id="rPv" style="--c:var(--pv)" hidden><i></i><span class="k"><span data-i18n="common.solar"></span><em id="pvSub"></em></span><span class="v"><span class="roll" id="pv"></span><small data-i18n="unit.w"></small></span></div>
+          <div class="row" id="rGrid" style="--c:var(--grid)"><i></i><span class="k"><span data-i18n="common.grid"></span><em id="gridSub"></em></span><span class="v"><span class="roll" id="grid"></span><small data-i18n="unit.w"></small></span></div>
+          <div class="row" style="--c:var(--load)"><i></i><span class="k"><span data-i18n="common.load"></span><em data-i18n="now.load.sub"></em></span><span class="v"><span class="roll" id="load"></span><small data-i18n="unit.w"></small></span></div>
+          <div class="row" id="rBat" style="--c:var(--bat)"><i></i><span class="k"><span data-i18n="common.battery"></span><em id="batSub"></em></span><span class="v"><span class="roll" id="bat"></span><small data-i18n="unit.w"></small></span></div>
+        </div>
+      </div>
+      <div class="band"><span class="eyebrow" data-i18n="now.reserve"></span><b id="reserve">—</b></div>
+      <div class="pair">
+        <div class="band"><span class="eyebrow" data-i18n="now.usedToday"></span><b id="nowUsage">—</b></div>
+        <div class="band"><span class="eyebrow" data-i18n="now.importToday"></span><b id="nowImport">—</b></div>
+      </div>
+    </section>
+
+    <section class="page">
+      <div class="title"><h2 id="autoTitle" data-i18n="auto.title"></h2><span id="autoNote"></span></div>
+      <div class="grow">
+        <div>
+          <div class="eyebrow" id="autoEyebrow" data-i18n="auto.lastsFor"></div>
+          <div class="hero">
+            <div class="left" id="left"><span class="roll" id="leftV"></span></div>
+            <div class="until" id="until"></div>
+          </div>
+        </div>
+        <div>
+          <div class="level"><i id="lvl"></i><u id="lvlMark"></u></div>
+          <div class="level-cap"><span><span data-i18n="common.battery"></span> <b id="lvlSoc">—</b></span><span id="lvlMin"></span></div>
+        </div>
+        <div class="bstats" id="bstats">
+          <div><div class="eyebrow" data-i18n="auto.health"></div><b id="bSoh">—</b></div>
+          <div><div class="eyebrow" data-i18n="auto.temp"></div><b id="bTemp">—</b></div>
+          <div><div class="eyebrow" data-i18n="auto.cycles"></div><b id="bCycles">—</b></div>
+        </div>
+        <div class="tiles">
+          <div class="tile"><div class="eyebrow" data-i18n="common.consumption"></div><div class="v"><span class="roll" id="oLoad"></span><small data-i18n="unit.w"></small></div><div class="s" id="oLoadS" data-i18n="auto.load.sub"></div></div>
+          <div class="tile"><div class="eyebrow" id="oUsedK" data-i18n="common.used"></div><div class="v" id="oUsed">—</div><div class="s" id="oUsedS"></div></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="page">
+      <div class="title"><h2 data-i18n="common.today"></h2><span id="todayCost" data-i18n="unit.kwh"></span></div>
+      <div class="tiles">
+        <div class="tile"><div class="eyebrow" data-i18n="common.consumption"></div><div class="v"><span class="roll" id="tUsage"></span></div><div class="s" id="totUsage"></div></div>
+        <div class="tile"><div class="eyebrow" data-i18n="today.import"></div><div class="v"><span class="roll" id="tImport"></span></div><div class="s" id="totImport"></div></div>
+        <div class="tile"><div class="eyebrow" data-i18n="today.charge"></div><div class="v"><span class="roll" id="tCharge"></span></div><div class="s" id="totCharge"></div></div>
+        <div class="tile"><div class="eyebrow" data-i18n="today.discharge"></div><div class="v"><span class="roll" id="tDischarge"></span></div><div class="s" id="totDischarge"></div></div>
+        <div class="tile" id="tilePv" hidden><div class="eyebrow" data-i18n="today.pv"></div><div class="v"><span class="roll" id="tPv"></span></div><div class="s" id="totPv"></div></div>
+        <div class="tile" id="tileExport" hidden><div class="eyebrow" data-i18n="today.export"></div><div class="v"><span class="roll" id="tExport"></span></div><div class="s" id="totExport"></div></div>
+      </div>
+      <div class="legend"><span><i style="background:var(--grid)"></i><span data-i18n="common.grid"></span></span><span><i style="background:var(--load)"></i><span data-i18n="common.load"></span></span><span><i style="background:var(--bat)"></i><span data-i18n="common.battery"></span></span><span id="legPv" hidden><i style="background:var(--pv)"></i><span data-i18n="common.solar"></span></span><span id="chartMax" style="margin-left:auto;color:var(--ink-3)"></span></div>
+      <div class="chart"><svg id="chart" viewBox="0 0 100 40" preserveAspectRatio="none"></svg></div>
+      <div class="axis"><span>00:00</span><span>06:00</span><span>12:00</span><span>18:00</span><span>24:00</span></div>
+    </section>
+
+    <section class="page">
+      <div class="title"><h2 data-i18n="cost.title"></h2><span id="costRate"></span></div>
+      <!-- сегодня: крупная сумма и расчёт тремя плашками -->
+      <div class="cost-hero">
+        <div class="eyebrow" data-i18n="cost.todayGrid"></div>
+        <div class="cost-sum"><span class="roll" id="cToday"></span><small data-i18n="unit.uah"></small></div>
+        <div class="formula">
+          <div class="f"><b id="cfK">—</b><span data-i18n="cost.f.kwh"></span></div><i>×</i>
+          <div class="f"><b id="cfR">—</b><span data-i18n="cost.f.price"></span></div><i>=</i>
+          <div class="f res"><b id="cfT">—</b><span data-i18n="cost.f.total"></span></div>
+        </div>
+      </div>
+      <!-- месяц -->
+      <div class="band cost-month"><span><span class="eyebrow" data-i18n="cost.month"></span><em id="cMonthF"></em></span><b><span class="roll" id="cMonth"></span><small data-i18n="unit.uah"></small></b></div>
+      <!-- льготный объём -->
+      <div class="cost-limit" id="costLimit">
+        <div class="cl-head"><span class="eyebrow" data-i18n="cost.limit.title"></span><span id="clText"></span></div>
+        <div class="level"><i id="clBar" style="background:var(--grid)"></i></div>
+        <div class="cl-note" id="clNote"></div>
+      </div>
+      <!-- по дням -->
+      <div class="eyebrow" data-i18n="cost.byDay"></div>
+      <div class="cost-days" id="costDays"></div>
+    </section>
+
+    <section class="page">
+      <div class="title"><h2 data-i18n="metrics.title"></h2><span id="alertNote"></span></div>
+      <div class="meters">
+        <div class="meter" id="mVolt"><div class="eyebrow" data-i18n="metrics.voltage"></div><div class="v"></div><div class="bar"><i></i></div><div class="s"></div></div>
+        <div class="meter" id="mFreq"><div class="eyebrow" data-i18n="metrics.freq"></div><div class="v"></div><div class="bar"><i></i></div><div class="s"></div></div>
+        <div class="meter" id="mLoad"><div class="eyebrow" data-i18n="metrics.load"></div><div class="v"></div><div class="bar"><i></i></div><div class="s"></div></div>
+        <div class="meter" id="mTemp"><div class="eyebrow" data-i18n="metrics.temp"></div><div class="v"></div><div class="bar"><i></i></div><div class="s"></div></div>
+      </div>
+    </section>
+
+    <section class="page">
+      <div class="title"><h2 data-i18n="outages.title"></h2><span id="outNote"></span></div>
+      <div class="ostats">
+        <div><div class="eyebrow" data-i18n="common.today"></div><div class="v" id="oToday">—</div><div class="s" id="oTodayS"></div></div>
+        <div><div class="eyebrow" data-i18n="outages.week"></div><div class="v" id="oWeek">—</div><div class="s" id="oWeekS"></div></div>
+        <div><div class="eyebrow" data-i18n="outages.month"></div><div class="v" id="oMonth">—</div><div class="s" id="oMonthS"></div></div>
+      </div>
+      <div class="plan" id="plan" hidden>
+        <div class="plan-head"><span class="eyebrow" id="planTitle" data-i18n="plan.title"></span><span id="planText"></span></div>
+        <div class="plan-bar" id="planBar"><i class="now" id="planNow"></i></div>
+        <div class="axis"><span>00</span><span>06</span><span>12</span><span>18</span><span>24</span></div>
+        <div class="plan-next" id="planNext"></div>
+      </div>
+      <ul class="olist" id="olist"></ul>
+    </section>
+
+    <section class="page" id="settingsPage"></section>
+
+  </div>
+  <nav class="tabs" id="tabs">
+    <div class="tab-pill" id="tabPill"></div>
+    <button><svg viewBox="0 0 24 24"><path d="M13 3 5 14h6l-1 7 8-11h-6l1-7z"/></svg><span data-i18n="tab.now"></span></button>
+    <button><svg viewBox="0 0 24 24"><path d="M4 8h13v8H4z M17 10.5h2.5v3H17 M7 11v2 M10 11v2"/></svg><span data-i18n="tab.backup"></span><i></i></button>
+    <button><svg viewBox="0 0 24 24"><path d="M4 19V5 M4 19h16 M8 16v-5 M12 16V8 M16 16v-3"/></svg><span data-i18n="common.today"></span></button>
+    <button><svg viewBox="0 0 24 24"><path d="M12 4a8 8 0 1 0 0 16 8 8 0 0 0 0-16z M12 7.5v9 M14.4 10c-.2-.9-1.2-1.5-2.4-1.5-1.3 0-2.4.7-2.4 1.7 0 2.2 4.8 1.3 4.8 3.6 0 1-1.1 1.7-2.4 1.7-1.2 0-2.2-.6-2.4-1.5"/></svg><span data-i18n="cost.title"></span></button>
+    <button id="tabAlert"><svg viewBox="0 0 24 24"><path d="M5 17a8 8 0 1 1 14 0 M12 13l4-4"/></svg><span data-i18n="metrics.title"></span><i></i></button>
+    <button><svg viewBox="0 0 24 24"><path d="M12 4 3.5 19h17L12 4z M12 10v4 M12 16.6v.4"/></svg><span data-i18n="outages.title"></span></button>
+    <button id="tabSettings"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.8v2.4M12 18.8v2.4M2.8 12h2.4M18.8 12h2.4M5.5 5.5l1.7 1.7M16.8 16.8l1.7 1.7M5.5 18.5l1.7-1.7M16.8 7.2l1.7-1.7"/></svg><span data-i18n="tab.settings"></span></button>
+  </nav>
+  <div class="sweep" id="sweep"></div>
+</aside>
+
+<script src="web-native.js"></script>
+<script src="i18n.js"></script>
+<script src="strings-ui.js"></script>
+<script src="strings-app.js"></script>
+<script src="strings-inv.js"></script>
+<script src="strings-reg.js"></script>
+<script src="strings-solar.js"></script>
+<script src="vendor/three.min.js"></script>
+<script src="scene.js"></script>
+<script src="demo.js"></script>
+<script src="cloud.js"></script>
+<script src="inverter.js"></script>
+<script>
+"use strict";
+I18N.apply();                             // тексты разметки (data-i18n) на выбранном языке
+const $ = (s) => document.querySelector(s);
+const params = new URLSearchParams(location.search);
+const demo = params.get("demo");          // ?demo=outage | cycle — показать режим отключения без реального отключения
+const fixedPage = params.get("page");     // ?page=2 — открыть нужный экран (для проверки)
+const isIOS = /iPhone|iPad|iPod/.test(navigator.userAgent);
+const standalone = matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
+if (params.get("safe")) params.get("safe").split(",").forEach((v, i) => document.documentElement.style.setProperty(["--sat", "--sab", "--sal", "--sar"][i], (+v || 0) + "px"));
+const still = params.has("still");       // ?still=1 — без анимаций, для проверки вёрстки
+if (still) document.body.classList.add("still");
+document.body.classList.add("rich");     // матовое стекло и вступление
+let data = null, failed = 0, wasOff = null;
+
+// ============================================================ мелкие эффекты
+function roll(el, value) {
+  const str = String(value);
+  if (el.dataset.v === str) return;
+  el.dataset.v = str;
+  const chars = [...str];
+  if (el.children.length !== chars.length) { el.innerHTML = ""; chars.forEach(() => el.appendChild(document.createElement("span"))); }
+  chars.forEach((c, i) => {
+    const cell = el.children[i];
+    if (/\d/.test(c)) {
+      if (!cell.classList.contains("num")) { cell.className = "d num"; cell.innerHTML = '<span class="strip">' + [..."0123456789"].map((n) => `<span>${n}</span>`).join("") + "</span>"; }
+      cell.firstChild.style.transform = `translateY(${-c * 10}%)`;
+    } else { cell.className = "d"; cell.textContent = c; }
+  });
+}
+function scramble(el, text) {
+  if (el.dataset.t === text) return;
+  el.dataset.t = text; clearInterval(el._t);
+  if (still) { el.textContent = text; return; }
+  const glyphs = "▚▞▙▟#%Δ01"; let f = 0; const total = 26;
+  el._t = setInterval(() => {
+    f++; const shown = (f / total) * text.length;
+    el.textContent = [...text].map((c, i) => (i < shown || c === " " ? c : glyphs[(Math.random() * glyphs.length) | 0])).join("");
+    if (f >= total) { clearInterval(el._t); el.textContent = text; }
+  }, 45);
+}
+const duration = (sec) => { const m = Math.floor(sec / 60), h = Math.floor(m / 60); return h ? t("dur.hm", { h, m: m % 60 }) : t("dur.m", { m }); };
+const num = (v, d = 1) => v.toLocaleString(I18N.locale, { minimumFractionDigits: d, maximumFractionDigits: d });
+const hm = (date) => date.toLocaleTimeString(I18N.locale, { hour: "2-digit", minute: "2-digit" });
+const pct = (v) => t("fmt.pct", { n: v });
+const socColor = (soc) => (soc <= 20 ? "var(--crit)" : soc <= 50 ? "var(--warn)" : "var(--bat)");
+
+function setIsland(state, text) {
+  if (document.body.dataset.state === state && $("#island").dataset.text === text) return;
+  document.body.dataset.state = state; $("#island").dataset.text = text;
+  if (document.body.classList.contains("di")) { $("#island").style.width = ""; $("#islandText").textContent = text; return; }
+  const probe = $("#islandIn").cloneNode(true);
+  probe.style.cssText = "position:fixed;visibility:hidden;left:0;top:0";
+  probe.querySelector("#islandText").textContent = text;
+  document.body.appendChild(probe);
+  $("#island").style.width = Math.ceil(probe.getBoundingClientRect().width * 1.06) + 6 + "px";
+  probe.remove();
+  scramble($("#islandText"), text);
+}
+function sweep(color) { const s = $("#sweep"); s.style.setProperty("--sw", color); s.classList.remove("go"); void s.offsetWidth; s.classList.add("go"); }
+
+// ============================================================ экраны панели
+// Листаются обычной прокруткой: экран едет за пальцем с его скоростью, отпустили — «примагничивается» к ближайшему.
+const deck = $("#deck"), track = $("#track"), pages = [...document.querySelectorAll(".page")];
+let page = 0, Z = 1.24, lastTouch = 0;
+const portrait = () => innerHeight > innerWidth;
+// параметры 3D-сцены зависят от ориентации: в альбомной дом слева от панели, в книжной — над ней.
+// Полное разрешение и без ограничения кадров.
+const sceneOpts = { still, pixelRatio: 3, frameMs: 0 };
+function applyOrient() {
+  Object.assign(sceneOpts, portrait()
+    ? { offsetX: 0, offsetOff: 0, offsetY: 0.2, radius: 58, zoomOff: 8, target: [-1.3, 2.7, 1.6] }
+    : { offsetX: 0.3, offsetOff: -0.01, offsetY: -0.02, radius: 52, zoomOff: 16, target: [-1.2, 2.3, 0] });
+}
+applyOrient();
+
+const tabs = [...document.querySelectorAll("#tabs button")];
+tabs.forEach((b, i) => b.addEventListener("click", () => go(i)));
+function mark() {
+  pages.forEach((p, k) => p.classList.toggle("cur", k === page));
+  tabs.forEach((b, k) => b.classList.toggle("on", k === page));
+}
+// положение прокрутки → индикатор вкладок и «глубина» соседних экранов; работает на каждом кадре прокрутки
+function depth() {
+  const first = pages[0].getBoundingClientRect(), box = track.getBoundingClientRect();
+  const pos = Math.max(0, Math.min(pages.length - 1, (box.left - first.left) / (first.width || 1)));
+  $("#tabPill").style.transform = `translateX(${(pos * 100).toFixed(2)}%)`;
+  pages.forEach((p, k) => p.style.setProperty("--d", Math.min(1, Math.abs(k - pos)).toFixed(3)));
+  return pos;
+}
+function go(i, animate = true) {
+  page = Math.max(0, Math.min(pages.length - 1, i));
+  pages[page].scrollIntoView({ behavior: animate && !still ? "smooth" : "auto", inline: "start", block: "nearest" });
+  mark();
+}
+track.addEventListener("scroll", () => {
+  const i = Math.round(depth());
+  if (i !== page && i >= 0 && i < pages.length) { page = i; mark(); }
+}, { passive: true });
+// блик, следующий за пальцем
+deck.addEventListener("pointermove", (e) => {
+  const r = deck.getBoundingClientRect();
+  deck.style.setProperty("--lx", e.clientX - r.left + "px"); deck.style.setProperty("--ly", e.clientY - r.top + "px"); deck.style.setProperty("--lens", 1);
+});
+["pointerup", "pointercancel", "pointerleave"].forEach((ev) => deck.addEventListener(ev, () => deck.style.setProperty("--lens", 0)));
+
+// Dynamic Island: у таких iPhone верхний отступ безопасной зоны заметно больше, чем у моделей с «чёлкой»
+function diCapable() {
+  if (params.has("di")) return true;                      // ?di=1 — посмотреть в обычном браузере
+  const probe = document.createElement("div");
+  probe.style.cssText = "position:fixed;top:0;left:0;width:1px;height:var(--sat);visibility:hidden";
+  document.body.appendChild(probe);
+  const inset = probe.getBoundingClientRect().height;
+  probe.remove();
+  return isIOS && standalone && inset >= 51;
+}
+let diTimer = null;
+function diOpen(ms) {                                      // раскрыть «остров» на время
+  if (!document.body.classList.contains("di")) return;
+  $("#island").classList.add("open"); clearTimeout(diTimer);
+  diTimer = setTimeout(() => $("#island").classList.remove("open"), ms);
+}
+function diUpdate() {
+  if (!data || !document.body.classList.contains("di")) return;
+  const n = data.now, a = data.autonomy || {}, st = document.body.dataset.state;
+  const short = (sec) => { const m = Math.floor(sec / 60), h = Math.floor(m / 60); return h ? t("dur.hm.short", { h, m: m % 60 }) : t("dur.m", { m }); };
+  $("#diLead").textContent = st === "outage" ? t("common.noGrid") : st === "stale" ? t("di.noLink") : t("di.grid", { v: Math.round(n.grid_v) });
+  $("#diTrail").textContent = st === "outage" && a.seconds != null ? short(a.seconds) : pct(n.soc);
+  $("#diTitle").textContent = $("#island").dataset.text || "";
+  const sub = { load: n.load_w, soc: n.soc, time: a.seconds != null ? duration(a.seconds) : "" };
+  $("#diSub").textContent = a.seconds == null ? t("di.sub", sub) : st === "outage" ? t("di.sub.outage", sub) : t("di.sub.reserve", sub);
+  const lvl = $("#diLvl"); lvl.style.width = Math.max(0, Math.min(100, n.soc)) + "%"; lvl.style.background = st === "outage" ? "#ffb020" : socColor(n.soc);
+}
+$("#island").addEventListener("click", () => {
+  if (!document.body.classList.contains("di")) return;
+  if ($("#island").classList.contains("open")) { clearTimeout(diTimer); $("#island").classList.remove("open"); } else diOpen(9000);
+});
+
+function layout() {
+  Z = portrait() ? 1 : 1.24; track.style.zoom = Z; $("#tabs").style.zoom = Z; applyOrient();
+  const di = portrait() && diCapable();
+  if (di !== document.body.classList.contains("di")) { document.body.classList.toggle("di", di); $("#island").style.width = ""; $("#island").dataset.text = ""; if (di) setTimeout(() => diOpen(5000), 1200); }
+  go(page, false); depth();
+}
+addEventListener("resize", layout);
+
+// ============================================================ данные
+function status() {
+  const now = new Date();
+  $("#clock").textContent = hm(now);
+  $("#clockSub").textContent = now.toLocaleDateString(I18N.locale, { weekday: "long", day: "numeric", month: "long" });
+  if (!data) return;
+  const n = data.now, age = Date.now() / 1000 - data.updated;
+  if (age > 180) setIsland("stale", t("island.notUpdating"));
+  else if (data.stale) setIsland("stale", t("island.noLink"));
+  else if (!n.grid_ok) { const s = data.outages.current_start; setIsland("outage", s ? t("island.outageFor", { time: duration(Date.now() / 1000 - s) }) : t("island.outage")); }
+  else setIsland("ok", t("island.ok", { v: Math.round(n.grid_v) }));
+}
+
+function chart() {
+  const pts = data.day, svg = $("#chart");
+  if (!pts.length) { svg.innerHTML = ""; return; }
+  const mins = (p) => +p[0].slice(0, 2) * 60 + +p[0].slice(3, 5);
+  const solar = !!(data.pv && data.pv.show);
+  const all = pts.flatMap((p) => (solar ? [p[1], p[2], p[3], p[5] || 0] : [p[1], p[2], p[3]]));
+  const hi = Math.max(500, ...all), lo = Math.min(0, ...all);
+  const x = (p) => (mins(p) / 1440) * 100, y = (v) => 39 - ((v - lo) / (hi - lo)) * 38;
+  const line = (k) => pts.map((p, i) => `${i ? "L" : "M"}${x(p).toFixed(2)} ${y(p[k]).toFixed(2)}`).join("");
+  let out = "";
+  for (let h = 6; h < 24; h += 6) out += `<path class="gl" d="M${(h / 24) * 100} 0V40"/>`;
+  out += `<path class="gl" d="M0 ${y(0)}H100"/>`;
+  pts.forEach((p, i) => { if (p[1] === 0 && p[2] > 0) { const x2 = i + 1 < pts.length ? x(pts[i + 1]) : x(p) + 0.4; out += `<rect class="ob" x="${x(p)}" y="0" width="${Math.max(0.3, x2 - x(p))}" height="40"/>`; } });
+  out += `<path class="area" fill="var(--load)" d="${line(2)}L${x(pts[pts.length - 1])} ${y(0)}L${x(pts[0])} ${y(0)}Z"/>`;
+  out += `<path stroke="var(--bat)" d="${line(3)}"/><path stroke="var(--grid)" d="${line(1)}"/>${solar ? `<path stroke="var(--pv)" d="${pts.map((p, i) => `${i ? "L" : "M"}${x(p).toFixed(2)} ${y(p[5] || 0).toFixed(2)}`).join("")}"/>` : ""}<path stroke="var(--load)" d="${line(2)}"/>`;
+  svg.innerHTML = out;
+  $("#chartMax").textContent = t("today.peak", { w: Math.max(...pts.map((p) => p[2])) });
+}
+
+// ---------- экран «Стоимость»: взято из сети × цена = сумма
+let hist = [];
+function loadHist() {
+  if (!window.CloudProvider) return;
+  hist = window.CloudProvider.hist() || [];
+  if (data) renderCost();
+}
+function renderCost() {
+  const c = data.cost;
+  if (!c) return;
+  const kwhToday = c.today_kwh ?? data.today.import, flat = (kwh, total) => Math.abs(kwh * c.rate - total) < 0.5;
+  $("#costRate").textContent = t("cost.rate", { rate: num(c.rate, 2) });
+  roll($("#cToday"), Math.round(c.today));
+  $("#cfK").textContent = t("fmt.kwh", { n: num(kwhToday) }); $("#cfR").textContent = t("fmt.uah", { n: num(c.rate, 2) }); $("#cfT").textContent = t("fmt.uah", { n: Math.round(c.today) });
+  roll($("#cMonth"), Math.round(c.month));
+  $("#cMonthF").textContent = flat(c.month_kwh, c.month) ? t("cost.month.flat", { kwh: num(c.month_kwh), rate: num(c.rate, 2) }) : t("cost.month.mixed", { kwh: num(c.month_kwh), rate: num(c.base_rate, 2) });
+  const lim = $("#costLimit");
+  lim.hidden = !c.limit;
+  if (c.limit) {
+    $("#clText").textContent = t("cost.limit.text", { used: num(c.month_kwh), limit: c.limit });
+    $("#clBar").style.width = Math.max(1.5, Math.min(100, (c.month_kwh / c.limit) * 100)) + "%";
+    $("#clNote").textContent = c.month_kwh < c.limit
+      ? t("cost.limit.note", { limit: c.limit, rate: num(c.rate, 2), base: num(c.base_rate, 2) })
+      : t("cost.limit.over", { base: num(c.base_rate, 2) });
+  }
+  // столбики за последние дни: сколько гривен ушло в каждый
+  const days = hist.slice(-(portrait() ? 10 : 14)), max = Math.max(1, ...days.map((d) => d.import));
+  const todayKey = new Date().toLocaleDateString("sv-SE");
+  $("#costDays").innerHTML = days.map((d) => `<div class="cd${d.date === todayKey ? " today" : ""}"><em>${Math.round(d.import * c.rate)}</em><b style="height:${Math.max(4, (d.import / max) * 72)}%"></b><span>${d.date.slice(8)}</span></div>`).join("");
+}
+
+function meter(id, text, share, sub, state) {
+  const el = $(id); el.querySelector(".v").textContent = text; el.querySelector(".bar i").style.width = Math.max(0, Math.min(1, share)) * 100 + "%";
+  el.querySelector(".s").textContent = sub; el.dataset.s = state;
+}
+
+function render() {
+  const n = data.now, c = data.config, a = data.autonomy || {}, o = data.outages;
+  const off = !n.grid_ok && !data.stale;
+  status();
+  const batW = n.bat === "charge" ? n.charge_w : n.bat === "discharge" ? n.discharge_w : 0;
+  const batText = { charge: t("bat.charge"), discharge: t("bat.discharge"), idle: t("bat.idle") }[n.bat];
+
+  // подписи на сцене
+  roll($("#cGridV"), n.grid_ok ? n.grid_w : 0); $("#cGrid").classList.toggle("off", !n.grid_ok);
+  roll($("#cHomeV"), n.load_w);
+  roll($("#cBatV"), n.soc); $("#cBatK").textContent = n.bat === "charge" ? t("chip.bat.charge", { w: batW }) : n.bat === "discharge" ? t("chip.bat.discharge", { w: batW }) : t("common.battery");
+
+  // «Сейчас»
+  roll($("#soc"), n.soc);
+  const arc = $("#arc"); arc.style.strokeDashoffset = 327 * (1 - Math.max(0, Math.min(100, n.soc)) / 100); arc.style.stroke = socColor(n.soc); arc.style.color = socColor(n.soc);
+  $("#batCap").textContent = t("fmt.v", { n: num(n.bat_v) });
+  roll($("#grid"), n.grid_ok ? n.grid_w : 0); $("#rGrid").classList.toggle("off", !n.grid_ok);
+  $("#gridSub").textContent = n.grid_ok ? t("now.grid.sub", { v: Math.round(n.grid_v), hz: num(n.grid_hz, 2) }) : t("now.grid.down");
+  roll($("#load"), n.load_w);
+  // солнечные панели: показываются, только если они есть (или владелец включил показ в настройках)
+  const pv = data.pv, pvOn = !!(pv && pv.show);
+  for (const id of ["#rPv", "#cPv", "#tilePv", "#legPv"]) $(id).hidden = !pvOn;
+  $("#tileExport").hidden = !(pvOn && pv.exports);
+  document.body.classList.toggle("has-pv", pvOn);
+  if (pvOn) {
+    roll($("#pv"), pv.now_w); roll($("#cPvV"), pv.now_w); $("#rPv").classList.toggle("off", pv.now_w < 10); $("#cPv").classList.toggle("off", pv.now_w < 10);
+    $("#pvSub").textContent = pv.now_w < 10 ? t("now.pv.idle") : pv.strings.length > 1 ? pv.strings.map((s) => t("fmt.v", { n: Math.round(s.v) })).join(" · ") : pv.export_w > 0 ? t("now.pv.export", { w: pv.export_w }) : t("now.pv.on");
+  }
+  roll($("#bat"), batW); $("#batSub").textContent = batText; $("#rBat").classList.toggle("off", n.bat === "idle");
+  $("#reserve").textContent = n.soc <= c.cutoff_soc ? t("now.reserve.empty") : a.seconds == null ? t("now.reserve.noLoad") : `≈ ${duration(a.seconds)}`;
+  $("#nowUsage").innerHTML = `${num(data.today.usage)}<small>${t("unit.kwh")}</small>`; $("#nowImport").innerHTML = `${num(data.today.import)}<small>${t("unit.kwh")}</small>`;
+  $("#srcNote").textContent = data.demo ? t("demo.note") : Date.now() / 1000 - data.updated < 90 ? t("now.src.cloud") : "";
+
+  // «Автономия»
+  const using = off || n.bat === "discharge";
+  $("#autoTitle").textContent = off ? t("common.onBattery") : t("auto.title");
+  $("#autoEyebrow").textContent = using ? t("auto.lastsFor") : t("auto.lastsIfOutage");
+  $("#autoNote").textContent = off && o.current_start ? t("auto.note", { time: duration(Date.now() / 1000 - o.current_start) }) : "";
+  const left = $("#left"); left.classList.toggle("use", using); left.classList.toggle("low", using && a.seconds != null && a.seconds < 3600);
+  if (n.soc <= c.cutoff_soc) { roll($("#leftV"), duration(0)); $("#until").innerHTML = t("auto.until.empty"); }
+  else if (a.seconds == null) { roll($("#leftV"), "—"); $("#until").innerHTML = t("auto.until.noLoad"); }
+  else { roll($("#leftV"), duration(a.seconds)); $("#until").innerHTML = using ? t("auto.until.time", { time: hm(new Date(Date.now() + a.seconds * 1000)) }) : t("auto.until.load", { w: a.power }); }
+  const lvl = $("#lvl"); lvl.style.width = Math.max(0, Math.min(100, n.soc)) + "%"; lvl.style.background = socColor(n.soc);
+  $("#lvlMark").style.left = c.cutoff_soc + "%"; $("#lvlSoc").textContent = pct(n.soc); $("#lvlMin").textContent = t("auto.minLevel", { n: c.cutoff_soc });
+  const bt = data.battery;
+  $("#bSoh").textContent = bt ? pct(bt.soh) : "—"; $("#bTemp").textContent = bt ? `${num(bt.temp)} °C` : "—";
+  $("#bCycles").textContent = bt ? (bt.cycles || (bt.cycles_est != null ? num(bt.cycles_est) : 0)) : "—";
+  roll($("#oLoad"), n.discharge_w >= 100 ? n.discharge_w : n.load_w);
+  if (off && o.current_soc_start != null && o.current_soc_start >= n.soc) {
+    const used = o.current_soc_start - n.soc;
+    $("#oUsedK").textContent = t("common.used"); $("#oUsed").innerHTML = `${used}<small>%</small>`; $("#oUsedS").textContent = t("auto.used.sub", { kwh: num((used / 100) * c.battery_wh / 1000, 2) });
+  } else {
+    $("#oUsedK").textContent = t("auto.available"); $("#oUsed").innerHTML = `${num(Math.max(0, (n.soc - c.cutoff_soc) / 100) * c.battery_wh / 1000, 2)}<small>${t("unit.kwh")}</small>`; $("#oUsedS").textContent = t("auto.capacity.sub", { kwh: num(c.battery_wh / 1000, 2) });
+  }
+
+  // «Сегодня»
+  for (const [id, key] of [["Usage", "usage"], ["Import", "import"], ["Charge", "charge"], ["Discharge", "discharge"], ["Pv", "pv"], ["Export", "export"]]) { roll($("#t" + id), num(data.today[key])); $("#tot" + id).textContent = t("today.total", { n: num(data.total[key]) }); }
+  chart();
+  renderCost();
+  $("#todayCost").textContent = data.cost ? t("today.cost", { kwh: num(data.cost.today_kwh ?? data.today.import), rate: num(data.cost.rate, 2), sum: Math.round(data.cost.today) }) : t("unit.kwh");
+
+  // «Показатели»
+  if (n.grid_ok) {
+    meter("#mVolt", t("fmt.v", { n: Math.round(n.grid_v) }), (n.grid_v - 160) / 110, t("metrics.voltage.norm", { lo: c.grid_low_v, hi: c.grid_high_v }), n.grid_v < c.grid_low_v || n.grid_v > c.grid_high_v ? "warn" : "ok");
+    meter("#mFreq", t("fmt.hz", { n: num(n.grid_hz, 2) }), (n.grid_hz - 47) / 6, t("metrics.freq.nominal"), Math.abs(n.grid_hz - 50) > 1 ? "warn" : "ok");
+  } else { meter("#mVolt", t("common.noGrid"), 0, t("common.onBattery"), "crit"); meter("#mFreq", "—", 0, t("metrics.gridDown"), "crit"); }
+  const share = n.load_w / c.rated_w;
+  meter("#mLoad", pct(Math.round(share * 100)), share, t("metrics.load.sub", { load: n.load_w, rated: c.rated_w }), n.load_w >= c.overload_w ? "crit" : share > 0.7 ? "warn" : "ok");
+  meter("#mTemp", `${n.temp} °C`, n.temp / 90, t("metrics.temp.sub", { n: c.temp_max }), n.temp >= c.temp_max ? "crit" : n.temp >= c.temp_max - 10 ? "warn" : "ok");
+  $("#alertNote").textContent = data.alarms.length || off || data.stale ? t("metrics.issues") : t("metrics.ok");
+  $("#tabAlert").classList.toggle("alert", !!data.alarms.length); tabs[1].classList.toggle("alert", off);
+
+  // «Отключения»
+  for (const [id, key] of [["oToday", "today"], ["oWeek", "week"], ["oMonth", "month"]]) {
+    const [count, total] = o[key];
+    $("#" + id).textContent = count ? `${count} × ${duration(total)}` : t("outages.none"); $("#" + id + "S").textContent = count ? I18N.plural(count, "outages.count") : "";
+  }
+  const items = [];
+  if (o.current_start) items.push(`<li style="--i:0"><b>${t("island.outageFor", { time: duration(Date.now() / 1000 - o.current_start) })}</b><span>${t("outages.since", { time: hm(new Date(o.current_start * 1000)) })}</span></li>`);
+  [...o.list].reverse().slice(0, 5).forEach((x, i) => { const d = new Date(x.start * 1000); items.push(`<li style="--i:${i + 1}"><b>${duration(x.end - x.start)}</b><span>${t("outages.item", { date: d.toLocaleDateString(I18N.locale, { day: "2-digit", month: "2-digit" }), time: hm(d), from: x.soc_start ?? "?", to: x.soc_end ?? "?" })}</span></li>`); });
+  const key = JSON.stringify([o.current_start, o.list.length, Math.floor(Date.now() / 60000)]);
+  const list = $("#olist");
+  if (list.dataset.key !== key) { list.dataset.key = key; list.innerHTML = items.join("") || `<div class="empty">${t("outages.empty")}</div>`; }
+  // плановые отключения по графику оператора
+  const sch = data.schedule, plan = $("#plan");
+  plan.hidden = !sch;
+  if (sch) {
+    const fmt = (d) => !d ? t("plan.noData") : d.status === "WaitingForSchedule" ? t("plan.notPublished") : !d.slots.length ? t("plan.none") : d.slots.map(([a, b]) => `${String(Math.floor(a / 60)).padStart(2, "0")}:${String(a % 60).padStart(2, "0")}–${String(Math.floor(b / 60)).padStart(2, "0")}:${String(b % 60).padStart(2, "0")}`).join(", ");
+    $("#planTitle").textContent = t("plan.group", { group: sch.group });
+    $("#planText").textContent = fmt(sch.today);
+    const nowMin = new Date().getHours() * 60 + new Date().getMinutes();
+    $("#planBar").innerHTML = '<i class="now" id="planNow"></i>' + ((sch.today && sch.today.slots) || []).map(([a, b]) => `<b style="left:${(a / 1440) * 100}%;width:${((b - a) / 1440) * 100}%"></b>`).join("");
+    $("#planNow").style.left = (nowMin / 1440) * 100 + "%";
+    $("#planNext").textContent = t("plan.tomorrow", { text: fmt(sch.tomorrow) });
+  }
+  $("#outNote").textContent = o.journal_since ? t("outages.tracked", { date: new Date(o.journal_since * 1000).toLocaleDateString(I18N.locale) }) : "";
+
+  // событие: сеть пропала или вернулась
+  if (wasOff === null) { if (off && fixedPage === null) go(1, false); }
+  else if (off !== wasOff) { diOpen(12000); sweep(off ? "rgba(239, 77, 77, .32)" : "rgba(43, 209, 90, .28)"); if (fixedPage === null) go(off ? 1 : 0); lastTouch = 0; }
+  wasOff = off;
+  renderHud(off);
+  diUpdate();
+  if (window.updateScene) updateScene(data, off);
+}
+
+const SEGS = 24;
+$("#segs").innerHTML = "<i></i>".repeat(SEGS);
+function renderHud(off) {
+  document.body.classList.toggle("blackout", off);
+  if (!off) return;
+  const n = data.now, c = data.config, a = data.autonomy || {}, o = data.outages;
+  const power = n.discharge_w >= 100 ? n.discharge_w : n.load_w;
+  $("#hSince").textContent = o.current_start ? t("hud.since", { time: duration(Date.now() / 1000 - o.current_start), since: hm(new Date(o.current_start * 1000)) }) : t("common.onBattery");
+  $("#hClock").textContent = hm(new Date());
+  const empty = n.soc <= c.cutoff_soc;
+  roll($("#hLeft"), empty ? duration(0) : a.seconds == null ? "—" : duration(a.seconds));
+  $("#hTime").classList.toggle("low", empty || (a.seconds != null && a.seconds < 3600));
+  $("#hUntil").innerHTML = empty ? t("hud.until.empty") : a.seconds == null ? t("hud.until.noLoad") : t("hud.until.time", { time: hm(new Date(Date.now() + a.seconds * 1000)) });
+  roll($("#hLoad"), power);
+  const rate = (power / c.battery_wh) * 100;
+  roll($("#hRate"), num(rate)); $("#hRateS").textContent = t("hud.rate.sub", { kwh: num(power / 1000, 2) });
+  const used = o.current_soc_start != null && o.current_soc_start >= n.soc ? o.current_soc_start - n.soc : 0;
+  roll($("#hUsed"), used); $("#hUsedS").textContent = t("auto.used.sub", { kwh: num((used / 100) * c.battery_wh / 1000, 2) });
+  roll($("#hSoc"), n.soc);
+  const lit = Math.round((n.soc / 100) * SEGS), min = Math.round((c.cutoff_soc / 100) * SEGS);
+  [...$("#segs").children].forEach((el, i) => {
+    el.className = i < min ? "min" : i < lit ? "on" : ""; if (i === lit - 1 && i >= min) el.classList.add("last");
+    el.style.setProperty("--sc", n.soc <= 30 ? "#ff5a4f" : "#ffb020");
+  });
+  const usable = Math.max(0, (n.soc - c.cutoff_soc) / 100) * c.battery_wh;
+  $("#hTip").innerHTML = power > 200 ? t("hud.tip.halve", { time: duration(usable / (power / 2) * 3600) }) : t("hud.tip.min", { n: c.cutoff_soc });
+}
+
+function applyDemo() {
+  const on = demo === "cycle" ? Math.floor(Date.now() / 14000) % 2 === 0 : true;
+  if (!on) return;
+  const n = data.now, c = data.config;
+  Object.assign(n, { grid_ok: false, grid_w: 0, bat: "discharge", discharge_w: n.load_w + 30, charge_w: 0, soc: 82 });
+  data.stale = false; data.outages.current_start = Date.now() / 1000 - 37 * 60; data.outages.current_soc_start = 91;
+  data.autonomy = { power: n.discharge_w, seconds: ((n.soc - c.cutoff_soc) / 100) * c.battery_wh / n.discharge_w * 3600 };
+}
+async function load() {
+  if (!window.CloudProvider) { setIsland("stale", t("island.noData")); return; }   // источника данных нет (страница открыта вне приложения)
+  try {
+    const d = await window.CloudProvider.get();             // данные из облака производителя
+    if (!d) return;                                         // ещё не вошли или первый ответ не пришёл
+    data = JSON.parse(JSON.stringify(d));
+    failed = 0; if (demo) applyDemo(); render();
+  } catch (e) { if (!data || ++failed >= 3) setIsland("stale", t("island.noData")); }
+}
+
+// 3D-сцена дома — общий файл scene.js
+startScene(sceneOpts);
+
+// раз в минуту задаём новую точку дрейфа; за 55 секунд элементы плавно доезжают до неё
+let driftStep = 0;
+function drift() {
+  driftStep++;
+  const a = driftStep * 0.9, r = Math.max(6, innerHeight * 0.012);
+  document.body.style.setProperty("--sx", (Math.cos(a) * r).toFixed(1) + "px");
+  document.body.style.setProperty("--sy", (Math.sin(a * 1.7) * r).toFixed(1) + "px");
+}
+if (!still) { setTimeout(drift, 2000); setInterval(drift, 60000); }
+
+
+
+layout();
+if (fixedPage !== null) go(+fixedPage, false);
+load();
+setInterval(load, demo === "cycle" ? 3500 : 5000);
+loadHist(); setInterval(loadHist, 20000);
+setInterval(() => { status(); diUpdate(); }, 1000);
+status();
+</script>
+</body>
+</html>

@@ -145,6 +145,30 @@ body.blackout .island .dot{background:var(--red);box-shadow:0 0 12px var(--red);
 .stat .u{font-size:18px;color:var(--ink2);font-weight:700;margin-left:4px}
 .stat p{margin:8px 0 0;color:var(--ink2);font-size:14px}
 
+/* ===== живое демо ===== */
+.demo{display:grid;grid-template-columns:1fr auto;gap:56px;align-items:center}
+.try{list-style:none;margin:0 0 28px;padding:0;display:grid;gap:12px}
+.try li{display:flex;gap:14px;align-items:flex-start;padding:14px 16px;border-radius:16px;background:var(--card);border:1px solid var(--line);transition:transform .4s var(--spring),border-color .3s}
+.try li:hover{transform:translateX(6px);border-color:var(--green)}
+.try li b{display:grid;place-items:center;width:30px;height:30px;border-radius:10px;background:color-mix(in srgb,var(--green) 18%,transparent);color:var(--green);flex:none;font-size:14px}
+.try li span{color:var(--ink2)}
+.live-phone{--w:340px;position:relative;width:var(--w);height:calc((var(--w) - 18px) * 844 / 390 + 18px);padding:9px;border-radius:44px;background:#05070f;box-shadow:0 40px 90px rgba(0,0,0,.55),inset 0 0 0 2px #2a3150}
+.live-phone .vp{position:relative;width:100%;height:100%;border-radius:36px;overflow:hidden;background:#0b1020}
+.live-phone iframe{position:absolute;left:0;top:0;width:390px;height:844px;border:0;transform-origin:0 0;transform:scale(calc((var(--w) - 18px) / 390px));opacity:0;transition:opacity .6s}
+.live-phone.on iframe{opacity:1}
+.live-phone .poster{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;filter:blur(2px) brightness(.55);transition:opacity .6s}
+.live-phone.on .poster{opacity:0;pointer-events:none}
+.play{position:absolute;inset:0;margin:auto;width:max-content;height:max-content;display:grid;justify-items:center;gap:12px;border:0;background:none;cursor:pointer;color:#fff;font-weight:800;font-size:17px;transition:opacity .4s}
+.play i{width:84px;height:84px;border-radius:50%;background:var(--green);display:grid;place-items:center;box-shadow:0 0 0 0 color-mix(in srgb,var(--green) 60%,transparent);animation:ping 2s infinite}
+.play i svg{width:34px;height:34px;color:#04130d;margin-left:4px}
+@keyframes ping{70%{box-shadow:0 0 0 22px transparent}100%{box-shadow:0 0 0 0 transparent}}
+.live-phone.on .play,.live-phone.load .play{opacity:0;pointer-events:none}
+.live-phone .ld{position:absolute;inset:0;display:none;place-content:center;justify-items:center;gap:14px;color:#fff;font-weight:700}
+.live-phone.load .ld{display:grid}
+.demo-links{display:flex;gap:12px;flex-wrap:wrap;align-items:center}
+.badge-demo{display:inline-flex;align-items:center;gap:8px;font-size:14px;color:var(--ink3);margin-top:14px}
+.badge-demo i{width:8px;height:8px;border-radius:50%;background:var(--yellow)}
+
 /* ===== читай-вслед ===== */
 .along{font-size:clamp(24px,3.4vw,40px);line-height:1.3;font-weight:700;letter-spacing:-.015em;max-width:980px;margin:0}
 .along span{color:var(--ink3);opacity:.45;transition:color .35s,opacity .35s}
@@ -419,6 +443,11 @@ footer{padding:60px 0 120px;text-align:center}
 /* ===== адаптация ===== */
 @media (max-width:1000px){
   .stats{grid-template-columns:repeat(3,1fr)}
+  .demo{grid-template-columns:1fr;gap:0}
+  .demo>div:first-child{display:contents}
+  .demo .live-phone{order:1;justify-self:center;margin:8px 0 32px}
+  .demo .try{order:2}.demo .demo-links{order:3}.demo .badge-demo{order:4}
+  .demo .sub{margin-bottom:24px}
   .hero,.out,.screens,.solar,.calc,.safe,.start,.day{grid-template-columns:1fr}
   .screens{justify-items:center;gap:30px}
   .desc{text-align:center}
@@ -435,6 +464,7 @@ footer{padding:60px 0 120px;text-align:center}
   .phone{width:240px;margin:-213px 0 0 -120px}
   .fan{width:200px}
   .flip{width:250px}
+  .live-phone{--w:min(340px, calc(100vw - 40px))}
   .nav{gap:8px;padding:6px 6px 6px 10px}
   .brand span{display:none}
   .seg button{padding:6px 8px}
@@ -494,12 +524,14 @@ footer{padding:60px 0 120px;text-align:center}
   <symbol id="i-screen" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="6" y="2" width="12" height="20" rx="3"/><path d="M11 18h2"/></symbol>
   <symbol id="i-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M21 13A9 9 0 1111 3a7 7 0 0010 10z"/></symbol>
   <symbol id="i-globe" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M2 12h20M12 2a15 15 0 010 20M12 2a15 15 0 000 20"/></symbol>
+  <symbol id="i-play" viewBox="0 0 24 24" fill="currentColor"><path d="M7 4.5v15a1 1 0 001.5.9l12-7.5a1 1 0 000-1.8l-12-7.5A1 1 0 007 4.5z"/></symbol>
   <symbol id="i-tg" viewBox="0 0 24 24" fill="currentColor"><path d="M21.9 4.3l-3.2 15.1c-.2 1-.9 1.3-1.8.8l-4.9-3.6-2.4 2.3c-.3.3-.5.5-1 .5l.3-5 9.2-8.3c.4-.4-.1-.6-.6-.2L6.2 13 1.4 11.5c-1-.3-1-1 .2-1.5L20.6 2.8c.9-.3 1.6.2 1.3 1.5z"/></symbol>
 </svg>
 
 <header class="nav" id="nav">
   <a class="brand" href="#hero"><img src="site/icon-192.png" alt=""><span>Monitor for LuxPower</span></a>
   <nav class="links" aria-label="menu">
+    <a class="roll" href="#demo"><span data-t="nav.demo"></span></a>
     <a class="roll" href="#day"><span data-t="nav.live"></span></a>
     <a class="roll" href="#screens"><span data-t="nav.screens"></span></a>
     <a class="roll" href="#calc"><span data-t="nav.calc"></span></a>
@@ -528,7 +560,7 @@ footer{padding:60px 0 120px;text-align:center}
           <span class="spin"></span>
           <span class="ok" style="display:inline-flex;gap:8px;align-items:center"><svg><use href="#i-check"/></svg><span data-t="dl.ok"></span></span>
         </a>
-        <a class="btn btn-ghost mag" href="#screens"><span data-t="hero.see"></span><svg><use href="#i-arrow"/></svg></a>
+        <a class="btn btn-ghost mag" href="#demo"><svg><use href="#i-play"/></svg><span data-t="hero.try"></span></a>
       </div>
       <div class="ver" id="ver" data-t="dl.note"></div>
       <div class="chips rv">
@@ -559,6 +591,30 @@ footer{padding:60px 0 120px;text-align:center}
     <div class="card stat rv" style="--c:var(--orange)"><div><span class="n" data-count="30">0</span><span class="u" data-t="u.days"></span></div><p data-t="st.journal"></p></div>
     <div class="card stat rv" style="--c:var(--yellow)"><div><span class="n" data-count="3">0</span></div><p data-t="st.langs"></p></div>
     <div class="card stat rv" style="--c:var(--red)"><div><span class="n" data-count="0">0</span><span class="u" data-t="u.uah"></span></div><p data-t="st.price"></p></div>
+  </div>
+</section>
+
+<!-- ===== живое демо ===== -->
+<section id="demo">
+  <div class="wrap demo">
+    <div>
+      <span class="kicker rv" data-t="demo.k"></span>
+      <h2 class="rv scramble" data-t="demo.h"></h2>
+      <p class="sub rv" data-t="demo.sub"></p>
+      <ol class="try rv" id="tryList"></ol>
+      <div class="demo-links rv">
+        <a class="btn btn-ghost" id="demoFull" target="_blank" rel="noopener"><span data-t="demo.full"></span><svg><use href="#i-arrow"/></svg></a>
+        <button class="btn btn-ghost" id="demoReset" hidden><svg><use href="#i-refresh"/></svg><span data-t="demo.reset"></span></button>
+      </div>
+      <div class="badge-demo"><i></i><span data-t="demo.note"></span></div>
+    </div>
+    <div class="live-phone rv" id="livePhone">
+      <div class="vp">
+        <img class="poster" data-shot="1-now" alt="">
+        <button class="play" id="demoPlay"><i><svg><use href="#i-play"/></svg></i><span data-t="demo.play"></span></button>
+        <div class="ld"><div class="goo" style="padding:0"><i></i><i></i><i></i></div><span data-t="demo.loading"></span></div>
+      </div>
+    </div>
   </div>
 </section>
 
@@ -770,7 +826,7 @@ footer{padding:60px 0 120px;text-align:center}
 <nav class="bbar" id="bbar" aria-label="sections">
   <span class="pill"></span>
   <a href="#hero" class="on"><svg><use href="#i-home"/></svg><span data-t="bb.home"></span></a>
-  <a href="#day"><svg><use href="#i-bolt"/></svg><span data-t="nav.live"></span></a>
+  <a href="#demo"><svg><use href="#i-play"/></svg><span data-t="nav.demo"></span></a>
   <a href="#screens"><svg><use href="#i-screen"/></svg><span data-t="nav.screens"></span></a>
   <a href="#calc"><svg><use href="#i-calc"/></svg><span data-t="nav.calc"></span></a>
   <a href="#faq"><svg><use href="#i-q"/></svg><span data-t="nav.faq"></span></a>
@@ -785,6 +841,10 @@ footer{padding:60px 0 120px;text-align:center}
 const T = {
 uk: {
   "nav.live":"Наживо","nav.screens":"Екрани","nav.calc":"Розрахунок","nav.faq":"Питання","bb.home":"Головна",
+  "nav.demo":"Демо","hero.try":"Спробувати демо","demo.k":"Живе демо","demo.h":"Спробуйте застосунок просто тут",
+  "demo.sub":"Це справжній застосунок у демо-режимі — той самий, що на телефоні. Дані вигадані, вхід не потрібен, нічого нікуди не надсилається.",
+  "demo.try":["Гортайте вліво й управо між екранами","Шестерня вгорі — налаштування застосунку","«Налаштування інвертора й акумулятора» — змініть будь-який параметр","«Показати відключення мережі» — подивіться екран відключення"],
+  "demo.full":"Відкрити на весь екран","demo.reset":"Почати спочатку","demo.note":"На екрані застосунку стоїть позначка «демо-дані»","demo.play":"Запустити демо","demo.loading":"Завантажуємо застосунок…",
   "cord":"Потягніть — змінити тему","cmd.open":"Швидкий пошук",
   "hero.lead1":"Бачте","hero.lead2":"свого дому —","hero.marker":"з одного погляду.",
   "hero.words":["мережу","акумулятор","сонце","витрати","запас енергії"],
@@ -843,6 +903,10 @@ uk: {
 },
 ru: {
   "nav.live":"Вживую","nav.screens":"Экраны","nav.calc":"Расчёт","nav.faq":"Вопросы","bb.home":"Главная",
+  "nav.demo":"Демо","hero.try":"Попробовать демо","demo.k":"Живое демо","demo.h":"Попробуйте приложение прямо здесь",
+  "demo.sub":"Это настоящее приложение в демо-режиме — то же, что на телефоне. Данные вымышленные, вход не нужен, ничего никуда не отправляется.",
+  "demo.try":["Листайте влево и вправо между экранами","Шестерёнка вверху — настройки приложения","«Настройки инвертора и аккумулятора» — измените любой параметр","«Показать отключение сети» — посмотрите экран отключения"],
+  "demo.full":"Открыть на весь экран","demo.reset":"Начать сначала","demo.note":"На экране приложения стоит пометка «демо-данные»","demo.play":"Запустить демо","demo.loading":"Загружаем приложение…",
   "cord":"Потяните — сменить тему","cmd.open":"Быстрый поиск",
   "hero.lead1":"Видите","hero.lead2":"своего дома —","hero.marker":"с одного взгляда.",
   "hero.words":["сеть","аккумулятор","солнце","расходы","запас энергии"],
@@ -901,6 +965,10 @@ ru: {
 },
 en: {
   "nav.live":"Live","nav.screens":"Screens","nav.calc":"Calculate","nav.faq":"FAQ","bb.home":"Home",
+  "nav.demo":"Demo","hero.try":"Try the demo","demo.k":"Live demo","demo.h":"Try the app right here",
+  "demo.sub":"This is the real app in demo mode — the same one as on the phone. The data is made up, no sign-in is needed and nothing is sent anywhere.",
+  "demo.try":["Swipe left and right between screens","The gear at the top opens the app settings","“Inverter and battery settings” — change any parameter","“Show a grid outage” — see the outage screen"],
+  "demo.full":"Open full screen","demo.reset":"Start over","demo.note":"The app screen carries a “demo data” tag","demo.play":"Launch the demo","demo.loading":"Loading the app…",
   "cord":"Pull to switch theme","cmd.open":"Quick search",
   "hero.lead1":"See your home’s","hero.lead2":"","hero.marker":"at a glance.",
   "hero.words":["grid","battery","solar","costs","backup time"],
@@ -1465,6 +1533,7 @@ $("#heart").onclick = (e) => {
   const box = $("#cmdk"), inp = $("#cmdIn"), ul = $("#cmdList"); let sel = 0, items = [];
   const build = () => [
     { i: "i-dl", n: t("cmd.dl"), f: () => location.href = $("#dl").href },
+    { i: "i-play", n: t("hero.try"), f: () => { location.hash = "demo"; window.startLiveDemo(); } },
     { i: "i-bolt", n: t("nav.live"), f: () => location.hash = "day" },
     { i: "i-off", n: t("out.k"), f: () => location.hash = "outage" },
     { i: "i-screen", n: t("nav.screens"), f: () => location.hash = "screens" },
@@ -1494,6 +1563,35 @@ $("#heart").onclick = (e) => {
   ul.addEventListener("click", (e) => { const li = e.target.closest("li"); if (li) { sel = +li.dataset.i; runSel(); } });
   ul.addEventListener("pointermove", (e) => { const li = e.target.closest("li"); if (li && +li.dataset.i !== sel) { sel = +li.dataset.i; draw(); } });
   box.addEventListener("click", (e) => { if (e.target === box) close(); });
+})();
+
+// ===================== живое демо: настоящее приложение в рамке телефона =====================
+(() => {
+  const ph = $("#livePhone"), vp = $(".vp", ph), list = $("#tryList"), full = $("#demoFull"), reset = $("#demoReset");
+  let frame = null;
+  const url = () => `site/app/index.html?lang=${L}`;
+  const start = () => {
+    if (frame) return;
+    ph.classList.add("load");
+    frame = document.createElement("iframe");
+    frame.title = "Monitor for LuxPower demo"; frame.loading = "eager";
+    // показываем, когда внутри уже открылось демо (сначала приложение само включает демо-режим и перезагружается)
+    const t0 = Date.now(), show = () => { ph.classList.remove("load"); ph.classList.add("on"); reset.hidden = false; };
+    const wait = () => { let ok = false; try { ok = !!frame.contentDocument.querySelector(".cl-demo-tag"); } catch (e) { ok = true; } if (ok || Date.now() - t0 > 15000) setTimeout(show, 600); else setTimeout(wait, 200); };
+    wait();
+    frame.src = url(); vp.appendChild(frame);
+  };
+  window.startLiveDemo = start;
+  $("#demoPlay").onclick = start;
+  reset.onclick = () => {
+    try { frame.contentWindow.localStorage.removeItem("app.settings"); Object.keys(frame.contentWindow.localStorage).filter((k) => k.startsWith("day:")).forEach((k) => frame.contentWindow.localStorage.removeItem(k)); } catch (e) {}
+    frame.src = url();
+  };
+  langHooks.push(() => {
+    list.innerHTML = t("demo.try").map((s, i) => `<li><b>${i + 1}</b><span>${s}</span></li>`).join("");
+    full.href = url();
+    if (frame) try { frame.contentWindow.postMessage({ type: "lang", lang: L }, location.origin); } catch (e) {}
+  });
 })();
 
 // ===================== старт =====================
