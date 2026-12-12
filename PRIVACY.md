@@ -1,6 +1,6 @@
 # Privacy Policy · Політика конфіденційності · Политика конфиденциальности
 
-App: **Monitor for LuxPower** (package `app.myinverter`) · Effective 2 December 2026
+App: **Monitor for LuxPower** (package `app.myinverter`) · Effective 13 December 2026
 Developer: serviszbirka-droid · <https://github.com/serviszbirka-droid> · serviszbirka@gmail.com · +380960019913
 
 How to delete your account: [delete-account](delete-account.html)
@@ -52,9 +52,17 @@ what to write.
 
 In demo mode the app runs on built-in made-up data, does not connect to any inverter or server, and sends nothing anywhere.
 
+### Home screen widget, notifications and Wear OS watch
+
+- **Widget.** The home screen widget shows readings that the app already received; in the background it asks the inverter maker's server for fresh readings about every 15 minutes. The readings stay on your device.
+- **Power notifications** ("Power went out / Power is back") are off by default. If you turn them on, they are created on your phone from the same readings; nothing is sent anywhere.
+- **Watch.** If you install the app on a Wear OS watch, the phone app sends to that watch your inverter account sign-in (server, login, password, inverter serial number) and the settings it needs (battery capacity, discharge limit, language). It goes directly between your paired phone and watch, only to a watch with this app installed. On the watch the sign-in is stored encrypted (Android Keystore) and is used only to get readings from the inverter maker's server. Signing out on the phone signs the watch out too; uninstalling the watch app deletes its data.
+
 ### Permissions
 
-The app needs one permission: network access.
+- network access and network state — to get readings from the inverter maker's server;
+- run at startup — so the widget and notifications keep working after the phone restarts;
+- notifications — asked only when you turn on power notifications.
 
 ### Deleting your data
 
@@ -119,9 +127,17 @@ The app is not intended for children and does not collect their data.
 
 У демо-режимі застосунок працює на вбудованих вигаданих даних, не підключається до інвертора чи сервера й нічого нікуди не надсилає.
 
+### Віджет, сповіщення та годинник Wear OS
+
+- **Віджет.** Віджет на головному екрані показує показання, які застосунок уже отримав; у фоні він приблизно раз на 15 хвилин запитує свіжі показання на сервері виробника інвертора. Показання залишаються на вашому пристрої.
+- **Сповіщення про світло** («Світло зникло / повернулося») за замовчуванням вимкнені. Якщо їх увімкнути, вони створюються на телефоні з тих самих показань і нікуди не надсилаються.
+- **Годинник.** Якщо ви встановили застосунок на годинник Wear OS, застосунок на телефоні передає на цей годинник вхід до облікового запису інвертора (сервер, логін, пароль, серійний номер інвертора) та потрібні налаштування (ємність акумулятора, поріг розряду, мову). Передача йде напряму між вашими спареними телефоном і годинником і лише на годинник, де встановлено цей застосунок. На годиннику вхід зберігається зашифрованим (Android Keystore) і використовується лише для отримання показань із сервера виробника інвертора. Вихід на телефоні — це вихід і на годиннику; видалення застосунку з годинника видаляє його дані.
+
 ### Дозволи
 
-Застосунку потрібен один дозвіл — доступ до мережі.
+- доступ до мережі та її стану — щоб отримувати показання із сервера виробника інвертора;
+- запуск після ввімкнення телефона — щоб віджет і сповіщення працювали після перезавантаження;
+- сповіщення — запитується, лише коли ви вмикаєте сповіщення про світло.
 
 ### Як видалити дані
 
@@ -187,9 +203,17 @@ WhatsApp или скопируете.
 
 В демо-режиме приложение работает на встроенных вымышленных данных, не подключается к инвертору или серверу и ничего никуда не отправляет.
 
+### Виджет, уведомления и часы Wear OS
+
+- **Виджет.** Виджет на главном экране показывает показания, которые приложение уже получило; в фоне он примерно раз в 15 минут запрашивает свежие показания на сервере производителя инвертора. Показания остаются на вашем устройстве.
+- **Уведомления о свете** («Свет пропал / вернулся») по умолчанию выключены. Если их включить, они создаются на телефоне из тех же показаний и никуда не отправляются.
+- **Часы.** Если вы установили приложение на часы Wear OS, приложение на телефоне передаёт на эти часы вход в учётную запись инвертора (сервер, логин, пароль, серийный номер инвертора) и нужные настройки (ёмкость аккумулятора, порог разряда, язык). Передача идёт напрямую между вашими сопряжёнными телефоном и часами и только на часы, где установлено это приложение. На часах вход хранится зашифрованным (Android Keystore) и используется только для получения показаний с сервера производителя инвертора. Выход на телефоне — это выход и на часах; удаление приложения с часов удаляет его данные.
+
 ### Разрешения
 
-Приложению нужно одно разрешение — доступ в сеть.
+- доступ в сеть и к её состоянию — чтобы получать показания с сервера производителя инвертора;
+- запуск после включения телефона — чтобы виджет и уведомления работали после перезагрузки;
+- уведомления — запрашивается, только когда вы включаете уведомления о свете.
 
 ### Как удалить данные
 
