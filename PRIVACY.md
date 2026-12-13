@@ -54,15 +54,16 @@ In demo mode the app runs on built-in made-up data, does not connect to any inve
 
 ### Home screen widget, notifications and Wear OS watch
 
-- **Widget.** The home screen widget shows readings that the app already received; in the background it asks the inverter maker's server for fresh readings about every 15 minutes. The readings stay on your device.
-- **Power notifications** ("Power went out / Power is back") are off by default. If you turn them on, they are created on your phone from the same readings; nothing is sent anywhere.
+- **Widget and background check.** The home screen widget shows readings that the app already received. If the widget is on the home screen or power notifications are on, the app asks the inverter maker's server for fresh readings about every 15 minutes in the background, using your sign-in. The readings stay on your device.
+- **Power notifications** ("Power went out / Power is back") are on by default; you can turn them off in Settings → Power alerts. They are created on your phone from the same readings; nothing is sent anywhere.
 - **Watch.** If you install the app on a Wear OS watch, the phone app sends to that watch your inverter account sign-in (server, login, password, inverter serial number) and the settings it needs (battery capacity, discharge limit, language). It goes directly between your paired phone and watch, only to a watch with this app installed. On the watch the sign-in is stored encrypted (Android Keystore) and is used only to get readings from the inverter maker's server. Signing out on the phone signs the watch out too; uninstalling the watch app deletes its data.
+- **Rating.** Sometimes the app may show Google Play's standard rating window. The rating and review are handled by Google under its own policy; the app does not see them.
 
 ### Permissions
 
 - network access and network state — to get readings from the inverter maker's server;
 - run at startup — so the widget and notifications keep working after the phone restarts;
-- notifications — asked only when you turn on power notifications.
+- notifications — on Android 13 and newer the system asks once, when the app first receives readings from your inverter; you can change your answer in the phone settings.
 
 ### Deleting your data
 
@@ -129,15 +130,16 @@ The app is not intended for children and does not collect their data.
 
 ### Віджет, сповіщення та годинник Wear OS
 
-- **Віджет.** Віджет на головному екрані показує показання, які застосунок уже отримав; у фоні він приблизно раз на 15 хвилин запитує свіжі показання на сервері виробника інвертора. Показання залишаються на вашому пристрої.
-- **Сповіщення про світло** («Світло зникло / повернулося») за замовчуванням вимкнені. Якщо їх увімкнути, вони створюються на телефоні з тих самих показань і нікуди не надсилаються.
+- **Віджет і фонова перевірка.** Віджет на головному екрані показує показання, які застосунок уже отримав. Якщо віджет є на екрані або ввімкнені сповіщення про світло, застосунок у фоні приблизно раз на 15 хвилин запитує свіжі показання на сервері виробника інвертора з вашим входом. Показання залишаються на вашому пристрої.
+- **Сповіщення про світло** («Світло зникло / повернулося») за замовчуванням увімкнені; вимкнути їх можна в «Налаштування → Сповіщення про світло». Вони створюються на телефоні з тих самих показань і нікуди не надсилаються.
 - **Годинник.** Якщо ви встановили застосунок на годинник Wear OS, застосунок на телефоні передає на цей годинник вхід до облікового запису інвертора (сервер, логін, пароль, серійний номер інвертора) та потрібні налаштування (ємність акумулятора, поріг розряду, мову). Передача йде напряму між вашими спареними телефоном і годинником і лише на годинник, де встановлено цей застосунок. На годиннику вхід зберігається зашифрованим (Android Keystore) і використовується лише для отримання показань із сервера виробника інвертора. Вихід на телефоні — це вихід і на годиннику; видалення застосунку з годинника видаляє його дані.
+- **Оцінка.** Іноді застосунок може показати стандартне вікно Google Play для оцінки. Оцінку й відгук обробляє Google за своєю політикою; застосунок їх не бачить.
 
 ### Дозволи
 
 - доступ до мережі та її стану — щоб отримувати показання із сервера виробника інвертора;
 - запуск після ввімкнення телефона — щоб віджет і сповіщення працювали після перезавантаження;
-- сповіщення — запитується, лише коли ви вмикаєте сповіщення про світло.
+- сповіщення — на Android 13 і новіших система запитує один раз, коли застосунок уперше отримав показання інвертора; відповідь можна змінити в налаштуваннях телефона.
 
 ### Як видалити дані
 
@@ -205,15 +207,16 @@ WhatsApp или скопируете.
 
 ### Виджет, уведомления и часы Wear OS
 
-- **Виджет.** Виджет на главном экране показывает показания, которые приложение уже получило; в фоне он примерно раз в 15 минут запрашивает свежие показания на сервере производителя инвертора. Показания остаются на вашем устройстве.
-- **Уведомления о свете** («Свет пропал / вернулся») по умолчанию выключены. Если их включить, они создаются на телефоне из тех же показаний и никуда не отправляются.
+- **Виджет и фоновая проверка.** Виджет на главном экране показывает показания, которые приложение уже получило. Если виджет есть на экране или включены уведомления о свете, приложение в фоне примерно раз в 15 минут запрашивает свежие показания на сервере производителя инвертора с вашим входом. Показания остаются на вашем устройстве.
+- **Уведомления о свете** («Свет пропал / вернулся») по умолчанию включены; выключить их можно в «Настройки → Уведомления о свете». Они создаются на телефоне из тех же показаний и никуда не отправляются.
 - **Часы.** Если вы установили приложение на часы Wear OS, приложение на телефоне передаёт на эти часы вход в учётную запись инвертора (сервер, логин, пароль, серийный номер инвертора) и нужные настройки (ёмкость аккумулятора, порог разряда, язык). Передача идёт напрямую между вашими сопряжёнными телефоном и часами и только на часы, где установлено это приложение. На часах вход хранится зашифрованным (Android Keystore) и используется только для получения показаний с сервера производителя инвертора. Выход на телефоне — это выход и на часах; удаление приложения с часов удаляет его данные.
+- **Оценка.** Иногда приложение может показать стандартное окно Google Play для оценки. Оценку и отзыв обрабатывает Google по своей политике; приложение их не видит.
 
 ### Разрешения
 
 - доступ в сеть и к её состоянию — чтобы получать показания с сервера производителя инвертора;
 - запуск после включения телефона — чтобы виджет и уведомления работали после перезагрузки;
-- уведомления — запрашивается, только когда вы включаете уведомления о свете.
+- уведомления — на Android 13 и новее система спрашивает один раз, когда приложение впервые получило показания инвертора; ответ можно изменить в настройках телефона.
 
 ### Как удалить данные
 
